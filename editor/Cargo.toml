@@ -19,6 +19,8 @@ plugin_editor_api = { workspace = true, features = ["editor"] }
 plugin_manager = { workspace = true }
 engine_fs = { workspace = true }
 editor_task_queue = { workspace = true }
+# The `project.mocap` settings.
+engine_state = { workspace = true }
 mocap_format = { path = "../format" }
 mocap_capture = { path = "../capture" }
 wgpu = { workspace = true }

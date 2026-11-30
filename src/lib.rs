@@ -21,6 +21,13 @@ pub fn build(p: &mut pulsar_plugins::PluginBuilder) {
         format: pulsar_plugins::IconFormat::Png,
         bytes: include_bytes!("../icon.png"),
     });
+    // ── Settings ────────────────────────────────────────────────────────────
+    // The project's `mocap` settings (smoothing, recording, sources).
+    p.add(pulsar_settings::project::ProjectSettingsRegistration {
+        origin: p.origin(),
+        name: "mocap.capture",
+        register: mocap_editor::register_settings,
+    });
     // ── Asset editors ───────────────────────────────────────────────────────
     p.add(plugin_manager::PluginEditorProvider {
         origin: p.origin(),

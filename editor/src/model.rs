@@ -21,17 +21,18 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Instant;
 
+use crate::settings::MocapSettings;
+
 mod flow;
 pub use flow::{CalibrationFlow, Method as CalibrationMethod, Phase as CalibrationPhase};
 
-/// Frame rate new takes are recorded at.
-pub const RECORD_FPS: u32 = 60;
-/// VMC's default port; further listeners take the next free ones.
-pub const DEFAULT_VMC_PORT: u16 = 39539;
-/// The first port offered to OSC sensors.
-pub const DEFAULT_SENSOR_PORT: u16 = 9100;
 /// A hips height the neutral pose scales to (a 1.75 m adult).
 const REFERENCE_HIPS_HEIGHT: f32 = 0.95;
+
+/// The project's capture settings as they are now.
+fn project_settings() -> MocapSettings {
+    MocapSettings::from_config(engine_state::settings::global_config())
+}
 
 type OpenSlot = Arc<Mutex<Option<Result<(Take, ReadReport), String>>>>;
 
@@ -160,7 +161,8 @@ impl SessionModel {
     /// review, any other starts a session.
     pub fn new(path: PathBuf) -> Self {
         let rig = RigProfile::default();
-        let filter = FilterSettings::default();
+        let settings = project_settings();
+        let filter = settings.filter;
         let mut model = Self {
             path: path.clone(),
             sources: Vec::new(),
@@ -260,8 +262,8 @@ impl SessionModel {
                 self.synthetic_count += 1;
                 Box::new(SyntheticSource::numbered(120.0, self.synthetic_count))
             }
-            NewSource::Vmc => Box::new(VmcSource::new(self.free_port(DEFAULT_VMC_PORT, "vmc"))),
-            NewSource::Sensor => Box::new(OscSensorSource::imu(self.free_port(DEFAULT_SENSOR_PORT, "sensor"))),
+            NewSource::Vmc => Box::new(VmcSource::new(self.free_port(project_settings().vmc_port, "vmc"))),
+            NewSource::Sensor => Box::new(OscSensorSource::imu(self.free_port(project_settings().sensor_port, "sensor"))),
         };
         self.push_source(source);
     }
@@ -288,7 +290,8 @@ impl SessionModel {
         if let Some(path) = &self.pose_model {
             return path.clone();
         }
-        if let Ok(path) = std::env::var("PULSAR_MOCAP_POSE_MODEL") {
+        let project_model = project_settings().pose_model;
+        if let (true, Ok(path)) = (project_model.is_empty(), std::env::var("PULSAR_MOCAP_POSE_MODEL")) {
             return PathBuf::from(path);
         }
         let root = self
@@ -298,7 +301,12 @@ impl SessionModel {
             .find(|dir| virtual_fs::is_file(&dir.join("Pulsar.toml")))
             .or_else(|| self.path.parent())
             .unwrap_or(Path::new("."));
-        root.join(".pulsar").join("models").join("pose.onnx")
+        if project_model.is_empty() {
+            root.join(".pulsar").join("models").join("pose.onnx")
+        } else {
+            // An absolute path replaces the root.
+            root.join(project_model)
+        }
     }
 
     /// The cell trackers read their model path from, kept current with `pose_model_path`.
@@ -408,6 +416,8 @@ impl SessionModel {
             self.rig = RigProfile::default();
         } else {
             let (mut mixer, mut rig) = Mixer::new(inputs);
+            let settings = project_settings();
+            mixer.configure(f64::from(settings.record_fps), settings.mix_delay_s);
             for (id, offset) in &self.clock_offsets {
                 mixer.set_offset(id, *offset);
             }
@@ -455,7 +465,9 @@ impl SessionModel {
     #[cfg(feature = "camera")]
     pub fn add_camera(&mut self, choice: &CameraChoice) {
         let info = mocap_capture::CameraInfo { index: choice.index.clone(), name: choice.name.clone() };
-        self.push_source(Box::new(mocap_capture::CameraSource::new(info, mocap_capture::CameraMode::default())));
+        let (width, height, fps) = project_settings().camera;
+        let mode = mocap_capture::CameraMode { width, height, fps };
+        self.push_source(Box::new(mocap_capture::CameraSource::new(info, mode)));
     }
 
     /// Without the `camera` feature a camera cannot be added.
@@ -694,7 +706,7 @@ impl SessionModel {
 
     fn new_take_meta(&self, path: &Path) -> TakeMeta {
         let name = path.file_stem().and_then(|s| s.to_str()).unwrap_or("take");
-        let mut meta = TakeMeta::new(name, RECORD_FPS, 1);
+        let mut meta = TakeMeta::new(name, project_settings().record_fps, 1);
         let created = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |d| d.as_secs());

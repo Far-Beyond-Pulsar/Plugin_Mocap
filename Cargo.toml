@@ -23,6 +23,8 @@ plugin_editor_api = { workspace = true, optional = true }
 pulsar_plugins = { workspace = true }
 plugin_manager = { workspace = true }
 mocap_editor = { path = "editor" }
+# The `project.mocap` settings' registration.
+pulsar_settings = { workspace = true }
 mocap_capture = { path = "capture" }
 mocap_format = { path = "format" }
 
