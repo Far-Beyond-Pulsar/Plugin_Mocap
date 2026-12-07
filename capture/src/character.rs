@@ -1,7 +1,7 @@
 //! A skinned humanoid character (a glTF/GLB with one skin) and the posing of it from the body the
 //! cameras and sensors found.
 //!
-//! Any humanoid glTF works: its bones are recognised by name (VRM, Mixamo, Unreal-style, Blender and
+//! Any humanoid glTF works: its bones are recognised by name (VRM, Mixamo, common-engine-style, Blender and
 //! Quaternius naming), its rest pose is read from the file, and the pose is computed by aiming each
 //! bone along the matching bone of the subject (swing only for limbs, full frames for the torso and head).
 //! The result is one skinning matrix per joint, ready for a vertex shader.
