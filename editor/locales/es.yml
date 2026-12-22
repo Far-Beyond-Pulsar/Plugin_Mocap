@@ -1,0 +1,228 @@
+# mocap plugin, editor UI - es
+
+Mocap.Diagram.Ring: "Anillo: cámaras repartidas alrededor del sujeto"
+Mocap.Diagram.Arc: "Arco: cámaras delante, como en un escenario"
+Mocap.Diagram.Line: "Línea: una pared de cámaras"
+Mocap.Diagram.Body: "Movimiento: cámaras en cualquier sitio, posiciones obtenidas del movimiento del sujeto"
+Mocap.Diagram.Space: El espacio que debe quedar libre alrededor del sujeto
+Mocap.Diagram.Wand: "Luz: mueve una linterna por el espacio que comparten las cámaras"
+Mocap.Preview.Close: Cerrar
+Mocap.Toolbar.Record: Grabar
+Mocap.Toolbar.Stop: Detener
+Mocap.Toolbar.StopRecording: Detener la grabación
+Mocap.Toolbar.RecordTooltip: Grabar todas las fuentes de pose y sensor activas
+Mocap.Toolbar.Marker: Marcador
+Mocap.Toolbar.NotSetUp: "Cámaras sin configurar: ver la pestaña Configuración"
+Mocap.Status.Recording: REC %{frames} fotogramas, %{gaps} huecos, %{dropped} descartados
+Mocap.Status.RecordBlocked: "Grabar: %{reason}"
+Mocap.Status.SourcesLive: "%{live} de %{total} fuentes activas"
+Mocap.Record.NothingHint: "No hay nada que grabar: pulsa Seguir cuerpo en una cámara o inicia una fuente de pose o sensor (Sintética, VMC, Sensor)."
+Mocap.Status.AlreadyListed: "%{name} ya está en la lista"
+Mocap.Status.PoseModel: "Modelo de pose: %{path}"
+Mocap.Status.StopBeforeRemove: Detén la grabación antes de quitar una fuente que está grabando
+Mocap.Status.SourcesFixed: "Las fuentes de la grabación están fijas: detén la grabación para cambiarlas"
+Mocap.Status.NoCameraSupport: Esta compilación no admite cámaras (característica `camera`)
+Mocap.Status.AlignNeedsTwo: Para alinear los relojes hacen falta dos o más fuentes de pose o sensor activas
+Mocap.Status.ClocksAligned: "Relojes alineados con %{reference}: %{clear} de %{total} fuentes coinciden; el resto no se movió lo suficiente o no coincidió con ningún desfase"
+Mocap.Status.ClocksCleared: Desfases de reloj borrados
+Mocap.Status.Frames: "%{count} fotogramas"
+Mocap.Status.DamagedTruncated: "Abierto con daños: %{blocks} bloque(s) defectuoso(s), el archivo está truncado"
+Mocap.Status.Damaged: "Abierto con daños: %{blocks} bloque(s) defectuoso(s)"
+Mocap.Status.RecordingStopped: "Grabación detenida: %{error}"
+Mocap.Status.NothingToRecord: No hay nada que grabar
+Mocap.Status.CouldNotCreate: "No se pudo crear %{path}: %{error}"
+Mocap.Status.RecordingSources: Grabando %{count} fuente(s)
+Mocap.Status.CouldNotFinish: "No se pudo finalizar la toma: %{error}"
+Mocap.Status.NoLivePose: No hay ninguna pose en vivo para calibrar
+Mocap.Status.PoseCalibrated: Calibrado con la pose actual
+Mocap.Error.CouldNotRead: "no se pudo leer %{path}: %{error}"
+Mocap.Error.NoPoseModel: "Sin modelo de pose: no hay ninguno integrado ni en %{path}. Usa Modelo de pose para elegir un ONNX de puntos clave para una persona (tipo MoveNet, 17 puntos)."
+Mocap.Error.NoBodyTracking: Esta compilación no incluye seguimiento corporal (característica `pose`).
+Mocap.Status.NoFrameYet: La cámara %{id} aún no ha entregado ningún fotograma
+Mocap.Status.StopBeforeCameras: Detén la grabación antes de cambiar las cámaras
+Mocap.Status.PlaceNeedsTwo: Para colocar las cámaras hacen falta al menos dos con Seguir cuerpo activo
+Mocap.Status.PlacedRing: "%{count} cámaras colocadas en anillo"
+Mocap.Status.PlacedArc: "%{count} cámaras colocadas en arco"
+Mocap.Status.PlacedLine: "%{count} cámaras colocadas en línea"
+Mocap.Status.CalibNeedsTwo: La calibración necesita al menos dos cámaras con Seguir cuerpo activo
+Mocap.Status.CalibFollow: "Calibrando: sigue las instrucciones; todas las cámaras deben verte"
+Mocap.Summary.Calibrated: Cámaras calibradas (%{rms} px)
+Mocap.Summary.Calibrating: "Calibrando: %{count} muestras"
+Mocap.Summary.Solving: "Calibrando: resolviendo..."
+Mocap.Status.CalibFailed: "La calibración ha fallado: %{reason}"
+Mocap.Status.Calibrated: "Cámaras calibradas: error de reproyección de %{rms} px"
+Mocap.Status.StoppedWhileCalibrating: "%{id} se detuvo durante la calibración"
+Mocap.Status.LightNeedsTwo: Calibrar con una luz requiere al menos dos cámaras activas
+Mocap.Status.WaveLight: Mueve la luz por el espacio que comparten las cámaras
+Mocap.Check.ReprojectionDetail: "%{rms} px en %{points} puntos"
+Mocap.Check.LensDetail: "%{id}: focal %{focal} px, distorsión %{k1} %{k2}"
+Mocap.Check.CoverageDetail: "%{id}: la luz cubrió el %{percent}% de la imagen"
+Mocap.Inspector.Take: Toma
+Mocap.Inspector.Loading: Cargando...
+Mocap.Inspector.NoTake: No hay ninguna toma abierta
+Mocap.Inspector.Name: Nombre
+Mocap.Inspector.Frames: Fotogramas
+Mocap.Inspector.Rate: Frecuencia
+Mocap.Inspector.Length: Duración
+Mocap.Inspector.Markers: Marcadores
+Mocap.Inspector.Sources: Fuentes
+Mocap.Inspector.Rig: Rig
+Mocap.Inspector.Kind: Tipo
+Mocap.Inspector.Storage: Almacenamiento
+Mocap.Inspector.Gaps: Huecos
+Mocap.Inspector.RigValue: "%{name} (%{joints} articulaciones, %{channels} canales)"
+Mocap.Inspector.Channel: Canal
+Mocap.Inspector.SelectChannel: Selecciona un canal en la línea de tiempo
+Mocap.Inspector.GapsValue: "%{gaps} de %{frames} fotogramas"
+Mocap.Inspector.LiveFilter: Filtro en vivo (One Euro)
+Mocap.Inspector.Enabled: Activado
+Mocap.Inspector.Off: Desactivado
+Mocap.Inspector.Smoothing: Suavizado %{value} Hz
+Mocap.Inspector.Response: Respuesta %{value}
+Mocap.Inspector.FilterHelp: Un suavizado menor es más estable y tiene más retardo; la respuesta deja pasar los movimientos rápidos.
+Mocap.Inspector.Calibration: Calibración
+Mocap.Inspector.State: Estado
+Mocap.Inspector.Calibrated: Calibrado
+Mocap.Inspector.Uncalibrated: Sin calibrar
+Mocap.Inspector.HeightScale: Escala de altura
+Mocap.Inspector.CalibrateTPose: Calibrar (pose en T)
+Mocap.Inspector.Clear: Borrar
+Mocap.Panel.Inspector: Inspector
+Mocap.Dialog.OpenTake: Abrir una toma .mocap
+Mocap.Dialog.ChoosePoseModel: Elige un modelo de puntos clave para una persona (.onnx)
+Mocap.Dialog.ChooseCharacter: Elige un personaje humanoide (.glb)
+Mocap.Scene.Character: Personaje...
+Mocap.Scene.ShowSkeleton: Mostrar esqueleto
+Mocap.Scene.ShowCharacter: Mostrar personaje
+Mocap.Scene.Empty: "Aún no hay nada en la escena: inicia una fuente o abre una toma"
+Mocap.Scene.Controls: Arrastra para orbitar, usa la rueda para hacer zoom
+Mocap.Scene.Fused: personaje fusionado
+Mocap.Scene.Keypoints: solo puntos clave de cámara (2D, plano)
+Mocap.Scene.Triangulated: triangulado con las cámaras calibradas (3D)
+Mocap.Scene.Filled: "%{count} articulación(es) completada(s) desde la cámara"
+Mocap.Scene.Sensor: "%{label}: sensor (sin asignar)"
+Mocap.Scene.CameraCalibrated: "%{label}: cámara, posición calibrada"
+Mocap.Scene.CameraUnknown: "%{label}: cámara (posición desconocida: sin calibrar)"
+Mocap.Panel.Scene: Escena
+Mocap.Setup.Enlarge: Haz clic para ampliar
+Mocap.Method.Ring: Anillo
+Mocap.Method.Arc: Arco
+Mocap.Method.Line: Línea
+Mocap.Method.Light: Luz
+Mocap.Method.Movement: Movimiento
+Mocap.Method.RingHelp: "Cámaras repartidas a tu alrededor, todas apuntando hacia ti: la mejor cobertura de todo el cuerpo. Se colocan exactamente según los números de abajo; no hace falta moverse."
+Mocap.Method.ArcHelp: Cámaras en semicírculo delante de ti, como en un escritorio o un escenario. Se colocan exactamente según los números de abajo; no hace falta moverse.
+Mocap.Method.LineHelp: Cámaras una al lado de otra en fila frente a ti, una pared de cámaras. Se colocan exactamente según los números de abajo; no hace falta moverse.
+Mocap.Method.LightHelp: "El más preciso. En una habitación en penumbra, mueve la linterna del teléfono o un LED por el espacio que comparten las cámaras. Cada cámara que la ve aporta un punto exacto: posiciones, distancias focales y distorsión salen a la vez. Toca el suelo con ella una vez."
+Mocap.Method.MovementHelp: "Cámaras en cualquier sitio, sin luz: sus posiciones se calculan a partir de unos movimientos guiados. Las cámaras deben ver partes comunes de tu cuerpo y las lentes se estiman; es el método menos exacto."
+Mocap.Guide.Done: hecho
+Mocap.Guide.Now: ahora
+Mocap.Step.Neutral: Quédate quieto
+Mocap.Step.RaiseLeftHand: Mano izquierda arriba
+Mocap.Step.RaiseRightHand: Mano derecha arriba
+Mocap.Step.ArmsOut: Brazos extendidos
+Mocap.Step.SwingArms: Balancea los brazos
+Mocap.Step.WalkInPlace: Camina sin avanzar
+Mocap.Step.JogInPlace: Trota sin avanzar
+Mocap.Step.TurnAround: Date la vuelta
+Mocap.Instruction.Neutral: Ponte en el centro del área de captura, con los brazos relajados a los lados
+Mocap.Instruction.RaiseLeftHand: Levanta la mano IZQUIERDA (la de tu lado izquierdo), por encima de la cabeza si puedes, y mantenla
+Mocap.Instruction.RaiseRightHand: Levanta la mano DERECHA (la de tu lado derecho), por encima de la cabeza si puedes, y mantenla
+Mocap.Instruction.ArmsOut: Mantén ambos brazos extendidos a los lados (en T)
+Mocap.Instruction.SwingArms: Balancea ambos brazos adelante y atrás a la altura de la cintura
+Mocap.Instruction.WalkInPlace: Camina sin avanzar
+Mocap.Instruction.JogInPlace: Trota sin avanzar
+Mocap.Instruction.TurnAround: Gira lentamente una vuelta completa
+Mocap.Check.Reprojection: Reproyección
+Mocap.Check.Lens: Lente
+Mocap.Check.Coverage: Cobertura
+Mocap.Check.ArmSpan: La envergadura coincide con el cuerpo
+Mocap.Guide.Finished: "Pasos completados. Sigue moviéndote: camina, gira, estira ambos brazos"
+Mocap.Guide.GotIt: "Detectado: continúa"
+Mocap.Guide.Waiting: Esperando el movimiento. Todas las cámaras deben verte.
+Mocap.Section.Guided: Movimientos guiados
+Mocap.Guide.Samples: "%{count} muestras (se resuelve con %{target}, o pulsa Resolver ahora a partir de %{min})"
+Mocap.Button.SkipStep: Saltar paso
+Mocap.Button.SolveNow: Resolver ahora
+Mocap.Button.Cancel: Cancelar
+Mocap.Wand.Moments: "%{count} momentos"
+Mocap.Wand.OfImage: "%{percent}% de la imagen"
+Mocap.Section.Wave: Mueve la luz
+Mocap.Wand.Instructions: "Muévela despacio por el espacio compartido: arriba y abajo, cerca y lejos, hasta cada esquina de la imagen de cada cámara. Toca el suelo una vez."
+Mocap.Wand.Progress: "%{count} momentos (se resuelve con %{target}, o pulsa Resolver ahora a partir de %{min})"
+Mocap.Wand.Hint: "Un pequeño anillo marca la luz en cada vista. Solo debe verse un punto brillante: oscurece la habitación y tapa otras luces."
+Mocap.Check.Pass: bien
+Mocap.Check.Fail: FALLO
+Mocap.Section.Result: Resultado
+Mocap.Result.Cameras: "%{count} cámaras, con %{spread}° de separación entre ellas."
+Mocap.Result.Samples: "%{count} muestras, %{spread}° de separación entre cámaras. %{cameras}"
+Mocap.Button.ChangeSetup: Cambiar configuración
+Mocap.Ready.NoneRunning: No hay ninguna cámara activa. Añade cámaras en Fuentes e inícialas.
+Mocap.Ready.NoneTracking: Ninguna cámara sigue el cuerpo. Añade cámaras en Fuentes y pulsa Seguir cuerpo en cada una.
+Mocap.Ready.OneRunning: 1 cámara activa. La calibración necesita al menos dos.
+Mocap.Ready.OneTracking: 1 cámara sigue el cuerpo. La calibración necesita al menos dos.
+Mocap.Ready.ManyRunning: "%{count} cámaras activas."
+Mocap.Ready.ManyTracking: "%{count} cámaras siguen el cuerpo."
+Mocap.Section.Cameras: 1  Cámaras
+Mocap.Section.Method: 2  Método
+Mocap.Section.Distances: 3  Distancias
+Mocap.Layout.Distance: Distancia
+Mocap.Layout.LensHeight: Altura de la lente
+Mocap.Layout.Fov: Campo de visión
+Mocap.Layout.HideSpace: Ocultar el espacio necesario
+Mocap.Layout.ShowSpace: Mostrar el espacio necesario
+Mocap.Section.Size: 3  Tamaño del espacio
+Mocap.Size.Help: Mide la distancia entre las dos primeras cámaras (las dos primeras fuentes), de lente a lente. Es la única medida que la luz no puede obtener.
+Mocap.Size.OneToTwo: Cámara 1 a 2
+Mocap.Section.Place: 4  Coloca las cámaras
+Mocap.Section.WaveStep: 4  Mueve la luz
+Mocap.Section.Calibrate: 3  Calibrar
+Mocap.Start.Order: Las cámaras se asignan en el orden de sus fuentes.
+Mocap.Button.PlaceCameras: Colocar cámaras
+Mocap.Button.StartWaving: Empezar a mover
+Mocap.Button.StartGuided: Iniciar calibración guiada
+Mocap.Clocks.NoMatch: sin coincidencia clara
+Mocap.Clocks.NotAligned: sin alinear
+Mocap.Clocks.NoMovement: no hay movimiento en que basarse
+Mocap.Section.Clocks: Relojes
+Mocap.Clocks.Help: "Cada fuente marca sus fotogramas con su propio reloj. Muévete unos segundos con todas las cámaras y sensores captándote y luego alinea: los desfases salen de cómo se movieron las fuentes."
+Mocap.Button.AlignClocks: Alinear relojes
+Mocap.Button.Reset: Restablecer
+Mocap.Neutral.Taken: Pose neutra tomada (escala de altura %{scale})
+Mocap.Neutral.None: No se ha tomado la pose neutra
+Mocap.Section.Neutral: Pose neutra
+Mocap.Neutral.Help: "Ponte en pose en T y pulsa Tomar: el rig se ajusta a cero en ella."
+Mocap.Button.TakeTPose: Tomar pose en T
+Mocap.Panel.Setup: Configuración
+Mocap.Section.Calibrating: Calibrando
+Mocap.Guide.Solving: Calculando las posiciones de las cámaras...
+Mocap.Source.Stopped: Detenida
+Mocap.Source.Starting: Iniciando
+Mocap.Source.Live: En vivo %{rate} Hz
+Mocap.Source.Start: Iniciar
+Mocap.Source.TrackBody: Seguir cuerpo
+Mocap.Source.TrackTooltip: "Ejecutar el modelo de pose en esta cámara: los puntos clave aparecen en la imagen y se graban"
+Mocap.Source.Remove: Quitar
+Mocap.Source.Synthetic: Sintética
+Mocap.Source.VmcTooltip: Escuchar VMC/OSC (el siguiente puerto UDP libre desde 39539); añade una por intérprete
+Mocap.Source.OpenTake: Abrir toma
+Mocap.Source.OpenTakeTooltip: Abrir una toma .mocap grabada
+Mocap.Source.Sensor: Sensor
+Mocap.Source.SensorTooltip: "Un sensor OSC (IMU: /imu/quat, /imu/accel, /imu/gyro) en el siguiente puerto libre desde 9100"
+Mocap.Source.PoseModel: Modelo de pose
+Mocap.Source.PoseModelTooltip: Elegir el modelo ONNX de puntos clave que usa Seguir cuerpo (MoveNet Lightning integrado salvo que exista un archivo en %{path})
+Mocap.Source.FindCameras: Buscar cámaras
+Mocap.Source.Looking: Buscando cámaras...
+Mocap.Source.AddCamera: Añadir %{name}
+Mocap.Source.Empty: Aún no hay fuentes. Añade una figura sintética, un receptor VMC o una cámara.
+Mocap.Timeline.Position: Fotograma %{frame} / %{total}  %{seconds} s
+Mocap.Timeline.Fit: Ajustar
+Mocap.Timeline.Channels: Canales
+Mocap.Timeline.Loading: Cargando la toma...
+Mocap.Timeline.NoTake: No hay ninguna toma abierta.
+Mocap.Timeline.Help: Inicia una fuente de pose (Sintética o VMC) y pulsa Grabar, o abre una toma grabada.
+Mocap.Panel.Timeline: Línea de tiempo
+Mocap.View.Skeleton: Esqueleto
+Mocap.View.Mirror: Espejo
+Mocap.View.NoCamera: No hay ninguna cámara activa. Añade una en Fuentes o inicia una fuente de pose.
+Mocap.Panel.Camera: Cámara

@@ -3,6 +3,7 @@
 //! PNGs embedded in the plugin (`assets/*.png`), made by `tools/render_setups.py` (Blender), and
 //! decoded once, in a task.
 
+use rust_i18n::t;
 use gpui::RenderImage;
 use std::sync::{Arc, OnceLock};
 
@@ -34,14 +35,14 @@ impl Diagram {
     }
 
     /// What the picture shows, for the title of its enlarged view.
-    pub fn title(self) -> &'static str {
+    pub fn title(self) -> String {
         match self {
-            Diagram::Ring => "Ring: cameras evenly around the subject",
-            Diagram::Arc => "Arc: cameras in front, like a stage",
-            Diagram::Line => "Line: a wall of cameras",
-            Diagram::Body => "Movement: cameras anywhere, positions found from the subject's movement",
-            Diagram::Space => "The space to keep clear around the subject",
-            Diagram::Wand => "Light: wave a flashlight through the space the cameras share",
+            Diagram::Ring => t!("Mocap.Diagram.Ring").to_string(),
+            Diagram::Arc => t!("Mocap.Diagram.Arc").to_string(),
+            Diagram::Line => t!("Mocap.Diagram.Line").to_string(),
+            Diagram::Body => t!("Mocap.Diagram.Body").to_string(),
+            Diagram::Space => t!("Mocap.Diagram.Space").to_string(),
+            Diagram::Wand => t!("Mocap.Diagram.Wand").to_string(),
         }
     }
 

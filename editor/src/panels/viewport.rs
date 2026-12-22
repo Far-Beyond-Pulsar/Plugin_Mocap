@@ -2,6 +2,7 @@
 //! over it and a thin header of view toggles. No floating cards: the controls live in the editor's
 //! toolbar and status bar and in the Setup panel.
 
+use rust_i18n::t;
 use crate::blit::FrameBlit;
 use crate::model::SessionModel;
 use gpui::prelude::*;
@@ -88,7 +89,7 @@ impl ViewportPanel {
             .into_iter()
             .filter_map(|(key, _)| self.blit.as_ref()?.video_size(&key).map(|(w, h)| format!("{key} {w}x{h}")))
             .collect();
-        let toggle = |id: &'static str, icon: IconName, label: &'static str, on: bool| Button::new(id).icon(icon).label(label).ghost().xsmall().selected(on);
+        let toggle = |id: &'static str, icon: IconName, label: String, on: bool| Button::new(id).icon(icon).label(label).ghost().xsmall().selected(on);
         h_flex()
             .w_full()
             .h(px(28.))
@@ -98,13 +99,13 @@ impl ViewportPanel {
             .flex_shrink_0()
             .border_b_1()
             .border_color(theme.border)
-            .child(toggle("view-skeleton", IconName::Eye, "Skeleton", overlay).on_click(cx.listener(|this, _, _, cx| {
+            .child(toggle("view-skeleton", IconName::Eye, t!("Mocap.View.Skeleton").to_string(), overlay).on_click(cx.listener(|this, _, _, cx| {
                 this.model.update(cx, |m, cx| {
                     m.show_overlay = !m.show_overlay;
                     cx.notify();
                 });
             })))
-            .child(toggle("view-mirror", IconName::Camera, "Mirror", mirror).on_click(cx.listener(|this, _, _, cx| {
+            .child(toggle("view-mirror", IconName::Camera, t!("Mocap.View.Mirror").to_string(), mirror).on_click(cx.listener(|this, _, _, cx| {
                 this.model.update(cx, |m, cx| {
                     m.mirror = !m.mirror;
                     cx.notify();
@@ -128,7 +129,7 @@ impl Panel for ViewportPanel {
     }
 
     fn title(&self, _window: &Window, _cx: &App) -> AnyElement {
-        div().text_sm().child("Camera").into_any_element()
+        div().text_sm().child(t!("Mocap.Panel.Camera").to_string()).into_any_element()
     }
 
     fn dump(&self, _cx: &App) -> ui::dock::PanelState {
@@ -175,7 +176,7 @@ impl Render for ViewportPanel {
         };
         let hint = div().absolute().inset_0().flex().items_center().justify_center().text_color(theme.muted_foreground).when(
             !video_live,
-            |d| d.child("No camera running. Add one in Sources, or start a pose source."),
+            |d| d.child(t!("Mocap.View.NoCamera").to_string()),
         );
         // The picture and what is drawn on it (the keypoints belong to the video, so they are drawn in place).
         let view = div()

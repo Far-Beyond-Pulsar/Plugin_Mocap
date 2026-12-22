@@ -1,5 +1,6 @@
 //! The sources panel: every capture source, its state, and what can be added.
 
+use rust_i18n::t;
 use crate::model::{NewSource, SessionModel};
 use gpui::prelude::*;
 use gpui::*;
@@ -27,9 +28,9 @@ impl SourcesPanel {
         let status = entry.status();
         let running = entry.running();
         let (state_text, state_color) = match &status.state {
-            SourceState::Idle => ("Stopped".to_owned(), theme.muted_foreground),
-            SourceState::Starting => ("Starting".to_owned(), theme.warning),
-            SourceState::Live => (format!("Live {:.0} Hz", status.rate_hz), theme.success),
+            SourceState::Idle => (t!("Mocap.Source.Stopped").to_string(), theme.muted_foreground),
+            SourceState::Starting => (t!("Mocap.Source.Starting").to_string(), theme.warning),
+            SourceState::Live => (t!("Mocap.Source.Live", rate = format!("{:.0}", status.rate_hz)).to_string(), theme.success),
             SourceState::Failed(reason) => (reason.clone(), theme.danger),
         };
         let icon = if entry.descriptor.has_video { IconName::VideoCamera } else { IconName::Activity };
@@ -48,7 +49,7 @@ impl SourcesPanel {
                     .icon(if running { IconName::Pause } else { IconName::Play })
                     .ghost()
                     .small()
-                    .tooltip(if running { "Stop" } else { "Start" })
+                    .tooltip(if running { t!("Mocap.Toolbar.Stop").to_string() } else { t!("Mocap.Source.Start").to_string() })
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.model.update(cx, |m, cx| {
                             m.toggle_source(index);
@@ -67,10 +68,10 @@ impl SourcesPanel {
                 row.child(
                     Button::new(SharedString::from(format!("source-track-{index}")))
                         .icon(IconName::User)
-                        .label("Track body")
+                        .label(t!("Mocap.Source.TrackBody").to_string())
                         .ghost()
                         .small()
-                        .tooltip("Run the pose model on this camera: keypoints appear on the feed and are recorded")
+                        .tooltip(t!("Mocap.Source.TrackTooltip").to_string())
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.model.update(cx, |m, cx| {
                                 m.add_body_tracking(index);
@@ -84,7 +85,7 @@ impl SourcesPanel {
                     .icon(IconName::Trash)
                     .ghost()
                     .small()
-                    .tooltip("Remove")
+                    .tooltip(t!("Mocap.Source.Remove").to_string())
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.model.update(cx, |m, cx| {
                             m.remove_source(index);
@@ -95,18 +96,18 @@ impl SourcesPanel {
     }
 
     fn add_bar(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let add = |id: &'static str, icon: IconName, label: &'static str| Button::new(id).icon(icon).label(label).xsmall();
+        let add = |id: &'static str, icon: IconName, label: String| Button::new(id).icon(icon).label(label).xsmall();
         h_flex()
             .p_2()
             .gap_1()
             .flex_wrap()
-            .child(add("add-synthetic", IconName::Activity, "Synthetic").ghost().on_click(cx.listener(|this, _, _, cx| {
+            .child(add("add-synthetic", IconName::Activity, t!("Mocap.Source.Synthetic").to_string()).ghost().on_click(cx.listener(|this, _, _, cx| {
                 this.model.update(cx, |m, cx| {
                     m.add_source(NewSource::Synthetic);
                     cx.notify();
                 });
             })))
-            .child(add("add-vmc", IconName::Wifi, "VMC").ghost().tooltip("Listen for VMC/OSC (the next free UDP port from 39539); add one per performer").on_click(cx.listener(
+            .child(add("add-vmc", IconName::Wifi, "VMC".to_string()).ghost().tooltip(t!("Mocap.Source.VmcTooltip").to_string()).on_click(cx.listener(
                 |this, _, _, cx| {
                     this.model.update(cx, |m, cx| {
                         m.add_source(NewSource::Vmc);
@@ -114,15 +115,15 @@ impl SourcesPanel {
                     });
                 },
             )))
-            .child(add("open-take", IconName::FolderOpen, "Open take").ghost().tooltip("Open a recorded .mocap take").on_click(cx.listener(|this, _, _, cx| super::pick_take(&this.model, cx))))
-            .child(add("add-sensor", IconName::Usb, "Sensor").ghost().tooltip("An OSC sensor (IMU: /imu/quat, /imu/accel, /imu/gyro) on the next free port from 9100").on_click(cx.listener(|this, _, _, cx| {
+            .child(add("open-take", IconName::FolderOpen, t!("Mocap.Source.OpenTake").to_string()).ghost().tooltip(t!("Mocap.Source.OpenTakeTooltip").to_string()).on_click(cx.listener(|this, _, _, cx| super::pick_take(&this.model, cx))))
+            .child(add("add-sensor", IconName::Usb, t!("Mocap.Source.Sensor").to_string()).ghost().tooltip(t!("Mocap.Source.SensorTooltip").to_string()).on_click(cx.listener(|this, _, _, cx| {
                 this.model.update(cx, |m, cx| {
                     m.add_source(NewSource::Sensor);
                     cx.notify();
                 });
             })))
-            .child(add("pose-model", IconName::Cpu, "Pose model").ghost().tooltip(format!("Choose the ONNX keypoint model used by Track body (built-in MoveNet Lightning unless a file exists at {})", self.model.read(cx).pose_model_path().display())).on_click(cx.listener(|this, _, _, cx| super::pick_pose_model(&this.model, cx))))
-            .child(add("list-cameras", IconName::Camera, "Find cameras").ghost().on_click(cx.listener(|this, _, _, cx| {
+            .child(add("pose-model", IconName::Cpu, t!("Mocap.Source.PoseModel").to_string()).ghost().tooltip(t!("Mocap.Source.PoseModelTooltip", path = self.model.read(cx).pose_model_path().display()).to_string()).on_click(cx.listener(|this, _, _, cx| super::pick_pose_model(&this.model, cx))))
+            .child(add("list-cameras", IconName::Camera, t!("Mocap.Source.FindCameras").to_string()).ghost().on_click(cx.listener(|this, _, _, cx| {
                 this.model.update(cx, |m, cx| {
                     m.refresh_cameras();
                     cx.notify();
@@ -137,12 +138,12 @@ impl SourcesPanel {
         v_flex()
             .px_2()
             .gap_1()
-            .when(loading, |d| d.child(div().text_xs().text_color(cx.theme().muted_foreground).child("Looking for cameras...")))
+            .when(loading, |d| d.child(div().text_xs().text_color(cx.theme().muted_foreground).child(t!("Mocap.Source.Looking").to_string())))
             .children(choices.into_iter().enumerate().map(|(i, choice)| {
                 let name = choice.name.clone();
                 Button::new(SharedString::from(format!("add-camera-{i}")))
                     .icon(IconName::Plus)
-                    .label(format!("Add {name}"))
+                    .label(t!("Mocap.Source.AddCamera", name = name).to_string())
                     .ghost()
                     .small()
                     .on_click(cx.listener(move |this, _, _, cx| {
@@ -170,7 +171,7 @@ impl Panel for SourcesPanel {
     }
 
     fn title(&self, _window: &Window, _cx: &App) -> AnyElement {
-        div().text_sm().child("Sources").into_any_element()
+        div().text_sm().child(t!("Mocap.Inspector.Sources").to_string()).into_any_element()
     }
 
     fn dump(&self, _cx: &App) -> ui::dock::PanelState {
@@ -193,7 +194,7 @@ impl Render for SourcesPanel {
                     .min_h_0()
                     .overflow_y_hidden()
                     .when(count == 0, |d| {
-                        d.child(div().p_3().text_xs().text_color(theme.muted_foreground).child("No sources yet. Add a synthetic figure, a VMC listener or a camera."))
+                        d.child(div().p_3().text_xs().text_color(theme.muted_foreground).child(t!("Mocap.Source.Empty").to_string()))
                     })
                     .children((0..count).map(|i| self.row(i, cx))),
             )

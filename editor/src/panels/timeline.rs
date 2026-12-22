@@ -1,6 +1,7 @@
 //! The timeline: a virtualized list of channel lanes with decimated curves,
 //! a ruler with markers, a scrubbable playhead, zoom and pan.
 
+use rust_i18n::t;
 use crate::curves::{curve_polylines, tick_step, value_range, CurveSpec};
 use crate::model::SessionModel;
 use crate::paint::{pt, stroke_polyline};
@@ -183,7 +184,7 @@ impl TimelinePanel {
                         });
                     })),
             )
-            .child(div().w(px(190.)).flex_shrink_0().whitespace_nowrap().overflow_hidden().text_xs().child(format!("Frame {:>6} / {:<6}  {:>7.2} s", frame as u64, total, seconds)))
+            .child(div().w(px(190.)).flex_shrink_0().whitespace_nowrap().overflow_hidden().text_xs().child(t!("Mocap.Timeline.Position", frame = format!("{:>6}", frame as u64), total = format!("{total:<6}"), seconds = format!("{seconds:>7.2}")).to_string()))
             .child(
                 Button::new("timeline-zoom-out").label("-").ghost().small().on_click(cx.listener(|this, _, _, cx| {
                     let w = this.lane_width() / 2.0;
@@ -198,7 +199,7 @@ impl TimelinePanel {
                     cx.notify();
                 })),
             )
-            .child(Button::new("timeline-fit").label("Fit").ghost().small().on_click(cx.listener(|this, _, _, cx| {
+            .child(Button::new("timeline-fit").label(t!("Mocap.Timeline.Fit").to_string()).ghost().small().on_click(cx.listener(|this, _, _, cx| {
                 this.fit();
                 cx.notify();
             })))
@@ -231,7 +232,7 @@ impl TimelinePanel {
             .w_full()
             .border_b_1()
             .border_color(theme.border)
-            .child(div().w(px(LABEL_WIDTH)).h_full().px_2().text_xs().text_color(theme.muted_foreground).child("Channels"))
+            .child(div().w(px(LABEL_WIDTH)).h_full().px_2().text_xs().text_color(theme.muted_foreground).child(t!("Mocap.Timeline.Channels").to_string()))
             .child(
                 div()
                     .relative()
@@ -341,7 +342,7 @@ impl Panel for TimelinePanel {
     }
 
     fn title(&self, _window: &Window, _cx: &App) -> AnyElement {
-        div().text_sm().child("Timeline").into_any_element()
+        div().text_sm().child(t!("Mocap.Panel.Timeline").to_string()).into_any_element()
     }
 
     fn dump(&self, _cx: &App) -> ui::dock::PanelState {
@@ -371,9 +372,9 @@ impl Render for TimelinePanel {
                 .text_center()
                 .text_xs()
                 .text_color(theme.muted_foreground)
-                .child(if loading { "Loading the take..." } else { "No take open." })
-                .child("Start a pose source (Synthetic or VMC) and press Record, or open a recorded take.")
-                .child(Button::new("timeline-open-take").icon(IconName::FolderOpen).label("Open take").small().on_click(cx.listener(|this, _, _, cx| super::pick_take(&this.model, cx))))
+                .child(if loading { t!("Mocap.Timeline.Loading").to_string() } else { t!("Mocap.Timeline.NoTake").to_string() })
+                .child(t!("Mocap.Timeline.Help").to_string())
+                .child(Button::new("timeline-open-take").icon(IconName::FolderOpen).label(t!("Mocap.Source.OpenTake").to_string()).small().on_click(cx.listener(|this, _, _, cx| super::pick_take(&this.model, cx))))
                 .into_any_element()
         } else {
             div()
