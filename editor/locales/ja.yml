@@ -1,0 +1,228 @@
+# mocap plugin, editor UI - ja
+
+Mocap.Diagram.Ring: リング：被写体の周りに均等にカメラを配置
+Mocap.Diagram.Arc: アーク：舞台のように正面にカメラを配置
+Mocap.Diagram.Line: ライン：カメラを壁のように並べる
+Mocap.Diagram.Body: 動き：カメラはどこでも可。被写体の動きから位置を求めます
+Mocap.Diagram.Space: 被写体の周りに空けておくスペース
+Mocap.Diagram.Wand: ライト：カメラが共通して映す空間でライトを振る
+Mocap.Preview.Close: 閉じる
+Mocap.Toolbar.Record: 録画
+Mocap.Toolbar.Stop: 停止
+Mocap.Toolbar.StopRecording: 録画を停止
+Mocap.Toolbar.RecordTooltip: 動作中のすべてのポーズ／センサーソースを録画
+Mocap.Toolbar.Marker: マーカー
+Mocap.Toolbar.NotSetUp: カメラ未設定：「セットアップ」タブを参照
+Mocap.Status.Recording: REC %{frames}フレーム、欠落%{gaps}、破棄%{dropped}
+Mocap.Status.RecordBlocked: 録画：%{reason}
+Mocap.Status.SourcesLive: ソース %{total}件中%{live}件が動作中
+Mocap.Record.NothingHint: 録画するものがありません：カメラで「身体を追跡」を押すか、ポーズ／センサーソース（合成、VMC、センサー）を開始してください。
+Mocap.Status.AlreadyListed: "%{name}はすでに一覧にあります"
+Mocap.Status.PoseModel: ポーズモデル：%{path}
+Mocap.Status.StopBeforeRemove: 録画中のソースを削除するには、先に録画を停止してください
+Mocap.Status.SourcesFixed: 録画中はソースを変更できません。変更するには録画を停止してください
+Mocap.Status.NoCameraSupport: このビルドはカメラに対応していません（`camera`機能）
+Mocap.Status.AlignNeedsTwo: 時計を合わせるには、動作中のポーズ／センサーソースが2つ以上必要です
+Mocap.Status.ClocksAligned: "%{reference}に時計を合わせました：%{total}件中%{clear}件が一致。残りは動きが足りないか、一致する遅延がありません"
+Mocap.Status.ClocksCleared: 時計のオフセットを消去しました
+Mocap.Status.Frames: "%{count}フレーム"
+Mocap.Status.DamagedTruncated: 破損した状態で開きました：不良ブロック%{blocks}個、ファイルは途中で切れています
+Mocap.Status.Damaged: 破損した状態で開きました：不良ブロック%{blocks}個
+Mocap.Status.RecordingStopped: 録画を停止しました：%{error}
+Mocap.Status.NothingToRecord: 録画するものがありません
+Mocap.Status.CouldNotCreate: "%{path}を作成できませんでした：%{error}"
+Mocap.Status.RecordingSources: "%{count}件のソースを録画中"
+Mocap.Status.CouldNotFinish: テイクを完了できませんでした：%{error}
+Mocap.Status.NoLivePose: キャリブレーションに使えるライブポーズがありません
+Mocap.Status.PoseCalibrated: 現在のポーズでキャリブレーションしました
+Mocap.Error.CouldNotRead: "%{path}を読み込めませんでした：%{error}"
+Mocap.Error.NoPoseModel: ポーズモデルがありません：内蔵モデルがなく、%{path}にもありません。「ポーズモデル」で1人用キーポイントONNX（MoveNet形式、17点）を選んでください。
+Mocap.Error.NoBodyTracking: このビルドには身体追跡がありません（`pose`機能）。
+Mocap.Status.NoFrameYet: カメラ%{id}からまだフレームが届いていません
+Mocap.Status.StopBeforeCameras: カメラを変更するには、先に録画を停止してください
+Mocap.Status.PlaceNeedsTwo: カメラの配置には、身体追跡中のカメラが2台以上必要です
+Mocap.Status.PlacedRing: "%{count}台のカメラをリング状に配置しました"
+Mocap.Status.PlacedArc: "%{count}台のカメラをアーク状に配置しました"
+Mocap.Status.PlacedLine: "%{count}台のカメラを一列に配置しました"
+Mocap.Status.CalibNeedsTwo: キャリブレーションには、身体追跡中のカメラが2台以上必要です
+Mocap.Status.CalibFollow: キャリブレーション中：指示に従ってください。すべてのカメラに映る必要があります
+Mocap.Summary.Calibrated: カメラをキャリブレーション済み（%{rms} px）
+Mocap.Summary.Calibrating: キャリブレーション中：サンプル%{count}件
+Mocap.Summary.Solving: キャリブレーション中：計算しています...
+Mocap.Status.CalibFailed: キャリブレーションに失敗しました：%{reason}
+Mocap.Status.Calibrated: カメラをキャリブレーションしました：再投影誤差%{rms} px
+Mocap.Status.StoppedWhileCalibrating: キャリブレーション中に%{id}が停止しました
+Mocap.Status.LightNeedsTwo: ライトによるキャリブレーションには、動作中のカメラが2台以上必要です
+Mocap.Status.WaveLight: カメラが共通して映す空間でライトを振ってください
+Mocap.Check.ReprojectionDetail: "%{points}点で%{rms} px"
+Mocap.Check.LensDetail: "%{id}：焦点距離%{focal} px、歪み %{k1} %{k2}"
+Mocap.Check.CoverageDetail: "%{id}：ライトは画像の%{percent}%をカバーしました"
+Mocap.Inspector.Take: テイク
+Mocap.Inspector.Loading: 読み込み中...
+Mocap.Inspector.NoTake: テイクが開かれていません
+Mocap.Inspector.Name: 名前
+Mocap.Inspector.Frames: フレーム
+Mocap.Inspector.Rate: レート
+Mocap.Inspector.Length: 長さ
+Mocap.Inspector.Markers: マーカー
+Mocap.Inspector.Sources: ソース
+Mocap.Inspector.Rig: リグ
+Mocap.Inspector.Kind: 種類
+Mocap.Inspector.Storage: 保存形式
+Mocap.Inspector.Gaps: 欠落
+Mocap.Inspector.RigValue: "%{name}（ジョイント%{joints}、チャンネル%{channels}）"
+Mocap.Inspector.Channel: チャンネル
+Mocap.Inspector.SelectChannel: タイムラインでチャンネルを選択してください
+Mocap.Inspector.GapsValue: "%{frames}フレーム中%{gaps}"
+Mocap.Inspector.LiveFilter: ライブフィルター（One Euro）
+Mocap.Inspector.Enabled: 有効
+Mocap.Inspector.Off: オフ
+Mocap.Inspector.Smoothing: 平滑化 %{value} Hz
+Mocap.Inspector.Response: 応答 %{value}
+Mocap.Inspector.FilterHelp: 平滑化の値が小さいほど安定しますが遅延が増えます。応答は速い動きを通します。
+Mocap.Inspector.Calibration: キャリブレーション
+Mocap.Inspector.State: 状態
+Mocap.Inspector.Calibrated: キャリブレーション済み
+Mocap.Inspector.Uncalibrated: 未キャリブレーション
+Mocap.Inspector.HeightScale: 身長スケール
+Mocap.Inspector.CalibrateTPose: キャリブレーション（Tポーズ）
+Mocap.Inspector.Clear: 消去
+Mocap.Panel.Inspector: インスペクター
+Mocap.Dialog.OpenTake: .mocapテイクを開く
+Mocap.Dialog.ChoosePoseModel: 1人用キーポイントモデル（.onnx）を選択
+Mocap.Dialog.ChooseCharacter: 人型キャラクター（.glb）を選択
+Mocap.Scene.Character: キャラクター...
+Mocap.Scene.ShowSkeleton: スケルトンを表示
+Mocap.Scene.ShowCharacter: キャラクターを表示
+Mocap.Scene.Empty: シーンにはまだ何もありません：ソースを開始するかテイクを開いてください
+Mocap.Scene.Controls: ドラッグで回転、スクロールで拡大縮小
+Mocap.Scene.Fused: 統合キャラクター
+Mocap.Scene.Keypoints: カメラのキーポイントのみ（2D、平面）
+Mocap.Scene.Triangulated: キャリブレーション済みカメラから三角測量（3D）
+Mocap.Scene.Filled: カメラから補完したジョイント：%{count}
+Mocap.Scene.Sensor: "%{label}：センサー（未割り当て）"
+Mocap.Scene.CameraCalibrated: "%{label}：カメラ、位置キャリブレーション済み"
+Mocap.Scene.CameraUnknown: "%{label}：カメラ（位置不明：未キャリブレーション）"
+Mocap.Panel.Scene: シーン
+Mocap.Setup.Enlarge: クリックで拡大
+Mocap.Method.Ring: リング
+Mocap.Method.Arc: アーク
+Mocap.Method.Line: ライン
+Mocap.Method.Light: ライト
+Mocap.Method.Movement: 動き
+Mocap.Method.RingHelp: 自分の周りに均等に配置し、すべてのカメラを自分に向けます。全身を最もよくカバーします。下の数値から正確に配置されるため、動く必要はありません。
+Mocap.Method.ArcHelp: デスクや舞台のように、正面の半円上にカメラを配置します。下の数値から正確に配置されるため、動く必要はありません。
+Mocap.Method.LineHelp: カメラを横一列に並べて自分に向ける「カメラの壁」です。下の数値から正確に配置されるため、動く必要はありません。
+Mocap.Method.LightHelp: 最も正確な方法です。薄暗い部屋で、スマートフォンのライトやLEDをカメラが共通して映す空間で振ります。映したカメラごとに正確な点が得られ、位置・焦点距離・レンズ歪みがまとめて求まります。一度床に触れてください。
+Mocap.Method.MovementHelp: カメラはどこでもよく、ライトも不要です。いくつかのガイド付きの動きから位置を計算します。各カメラが体の重なる部分を映す必要があり、レンズは推定値です。最も精度が低い方法です。
+Mocap.Guide.Done: 完了
+Mocap.Guide.Now: 現在
+Mocap.Step.Neutral: 静止する
+Mocap.Step.RaiseLeftHand: 左手を上げる
+Mocap.Step.RaiseRightHand: 右手を上げる
+Mocap.Step.ArmsOut: 両腕を広げる
+Mocap.Step.SwingArms: 腕を振る
+Mocap.Step.WalkInPlace: その場で歩く
+Mocap.Step.JogInPlace: その場でジョギング
+Mocap.Step.TurnAround: 一周回る
+Mocap.Instruction.Neutral: キャプチャ範囲の中央に立ち、腕は自然に下ろしてください
+Mocap.Instruction.RaiseLeftHand: 左手（自分の左側の手）を高く、できれば頭より上に上げて保持してください
+Mocap.Instruction.RaiseRightHand: 右手（自分の右側の手）を高く、できれば頭より上に上げて保持してください
+Mocap.Instruction.ArmsOut: 両腕を真横に伸ばしてください（T字）
+Mocap.Instruction.SwingArms: 腰の高さで両腕を前後に振ってください
+Mocap.Instruction.WalkInPlace: その場で歩いてください
+Mocap.Instruction.JogInPlace: その場でジョギングしてください
+Mocap.Instruction.TurnAround: ゆっくり一周回ってください
+Mocap.Check.Reprojection: 再投影
+Mocap.Check.Lens: レンズ
+Mocap.Check.Coverage: カバー範囲
+Mocap.Check.ArmSpan: 腕の長さが体格と一致
+Mocap.Guide.Finished: ステップ完了。動き続けてください：歩き回り、回り、両腕を伸ばします
+Mocap.Guide.GotIt: 検出しました。そのまま続けてください
+Mocap.Guide.Waiting: 動きを待っています。すべてのカメラに映ってください。
+Mocap.Section.Guided: ガイド付きの動き
+Mocap.Guide.Samples: サンプル%{count}件（%{target}件で計算。%{min}件以上なら「今すぐ計算」も可）
+Mocap.Button.SkipStep: ステップをスキップ
+Mocap.Button.SolveNow: 今すぐ計算
+Mocap.Button.Cancel: キャンセル
+Mocap.Wand.Moments: "%{count}件"
+Mocap.Wand.OfImage: 画像の%{percent}%
+Mocap.Section.Wave: ライトを振る
+Mocap.Wand.Instructions: 共通の空間内でゆっくり振ってください。高く低く、近く遠く、各カメラ画像の隅々まで。一度床に触れてください。
+Mocap.Wand.Progress: "%{count}件（%{target}件で計算。%{min}件以上なら「今すぐ計算」も可）"
+Mocap.Wand.Hint: 各カメラ映像ではライトが小さな輪で示されます。明るい点は1つだけになるように、部屋を暗くして他の明かりを覆ってください。
+Mocap.Check.Pass: 合格
+Mocap.Check.Fail: 不合格
+Mocap.Section.Result: 結果
+Mocap.Result.Cameras: カメラ%{count}台、相互の角度は%{spread}度。
+Mocap.Result.Samples: サンプル%{count}件、カメラ間の角度%{spread}度。%{cameras}
+Mocap.Button.ChangeSetup: セットアップを変更
+Mocap.Ready.NoneRunning: 動作中のカメラがありません。「ソース」でカメラを追加して開始してください。
+Mocap.Ready.NoneTracking: 身体を追跡しているカメラがありません。「ソース」でカメラを追加し、それぞれで「身体を追跡」を押してください。
+Mocap.Ready.OneRunning: 動作中のカメラは1台です。キャリブレーションには2台以上必要です。
+Mocap.Ready.OneTracking: 身体を追跡中のカメラは1台です。キャリブレーションには2台以上必要です。
+Mocap.Ready.ManyRunning: 動作中のカメラは%{count}台です。
+Mocap.Ready.ManyTracking: 身体を追跡中のカメラは%{count}台です。
+Mocap.Section.Cameras: 1  カメラ
+Mocap.Section.Method: 2  方法
+Mocap.Section.Distances: 3  距離
+Mocap.Layout.Distance: 距離
+Mocap.Layout.LensHeight: レンズの高さ
+Mocap.Layout.Fov: 画角
+Mocap.Layout.HideSpace: 必要なスペースを隠す
+Mocap.Layout.ShowSpace: 必要なスペースを表示
+Mocap.Section.Size: 3  空間の大きさ
+Mocap.Size.Help: 最初の2台のカメラ（最初の2つのソース）の間の距離を、レンズからレンズまで測ってください。これはライトでは測れない唯一の値です。
+Mocap.Size.OneToTwo: カメラ1〜2
+Mocap.Section.Place: 4  カメラを配置
+Mocap.Section.WaveStep: 4  ライトを振る
+Mocap.Section.Calibrate: 3  キャリブレーション
+Mocap.Start.Order: カメラはソースの順に割り当てられます。
+Mocap.Button.PlaceCameras: カメラを配置
+Mocap.Button.StartWaving: 振り始める
+Mocap.Button.StartGuided: ガイド付きキャリブレーションを開始
+Mocap.Clocks.NoMatch: 明確な一致なし
+Mocap.Clocks.NotAligned: 未調整
+Mocap.Clocks.NoMovement: 手がかりになる動きがありません
+Mocap.Section.Clocks: 時計
+Mocap.Clocks.Help: 各ソースは独自の時計でフレームに時刻を付けます。すべてのカメラとセンサーに捉えられた状態で数秒動いてから合わせてください。ずれはソースの動きから求めます。
+Mocap.Button.AlignClocks: 時計を合わせる
+Mocap.Button.Reset: リセット
+Mocap.Neutral.Taken: ニュートラルポーズを取得済み（身長スケール%{scale}）
+Mocap.Neutral.None: ニュートラルポーズ未取得
+Mocap.Section.Neutral: ニュートラルポーズ
+Mocap.Neutral.Help: Tポーズで立ち、「取得」を押してください。そのポーズがリグの基準になります。
+Mocap.Button.TakeTPose: Tポーズを取得
+Mocap.Panel.Setup: セットアップ
+Mocap.Section.Calibrating: キャリブレーション中
+Mocap.Guide.Solving: カメラの位置を計算しています...
+Mocap.Source.Stopped: 停止中
+Mocap.Source.Starting: 開始中
+Mocap.Source.Live: ライブ %{rate} Hz
+Mocap.Source.Start: 開始
+Mocap.Source.TrackBody: 身体を追跡
+Mocap.Source.TrackTooltip: このカメラでポーズモデルを実行します。キーポイントが映像に表示され、録画されます
+Mocap.Source.Remove: 削除
+Mocap.Source.Synthetic: 合成
+Mocap.Source.VmcTooltip: VMC/OSCを受信します（39539以降の空きUDPポート）。演者ごとに1つ追加してください
+Mocap.Source.OpenTake: テイクを開く
+Mocap.Source.OpenTakeTooltip: 録画済みの.mocapテイクを開く
+Mocap.Source.Sensor: センサー
+Mocap.Source.SensorTooltip: "OSCセンサー（IMU: /imu/quat、/imu/accel、/imu/gyro）を9100以降の空きポートで受信"
+Mocap.Source.PoseModel: ポーズモデル
+Mocap.Source.PoseModelTooltip: 「身体を追跡」で使うONNXキーポイントモデルを選択（%{path}にファイルがなければ内蔵のMoveNet Lightning）
+Mocap.Source.FindCameras: カメラを検索
+Mocap.Source.Looking: カメラを検索しています...
+Mocap.Source.AddCamera: "%{name}を追加"
+Mocap.Source.Empty: ソースがまだありません。合成フィギュア、VMC受信、またはカメラを追加してください。
+Mocap.Timeline.Position: フレーム %{frame} / %{total}  %{seconds} 秒
+Mocap.Timeline.Fit: 全体表示
+Mocap.Timeline.Channels: チャンネル
+Mocap.Timeline.Loading: テイクを読み込んでいます...
+Mocap.Timeline.NoTake: テイクが開かれていません。
+Mocap.Timeline.Help: ポーズソース（合成またはVMC）を開始して「録画」を押すか、録画済みのテイクを開いてください。
+Mocap.Panel.Timeline: タイムライン
+Mocap.View.Skeleton: スケルトン
+Mocap.View.Mirror: ミラー
+Mocap.View.NoCamera: 動作中のカメラがありません。「ソース」で追加するか、ポーズソースを開始してください。
+Mocap.Panel.Camera: カメラ

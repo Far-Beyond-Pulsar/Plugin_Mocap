@@ -3,6 +3,7 @@
 //! trackers while each step is done, solves in a background task and, on success,
 //! turns the trackers' 2D keypoints into recorded, triangulated 3D ones.
 
+use rust_i18n::t;
 use super::{SessionModel, SourceEntry};
 
 mod wand;
@@ -171,7 +172,7 @@ impl SessionModel {
             let camera_id = EstimatorSource::camera_of(&tracker.descriptor.id).unwrap_or_default().to_owned();
             let size = self.sources.iter().find(|s| s.descriptor.id == camera_id).and_then(|s| s.video.latest()).map(|f| (f.width, f.height));
             let Some((width, height)) = size else {
-                self.status = format!("Camera {camera_id} has not delivered a frame yet");
+                self.status = t!("Mocap.Status.NoFrameYet", id = camera_id).to_string();
                 return None;
             };
             out.push((camera_id, width, height));
@@ -203,16 +204,20 @@ impl SessionModel {
     pub fn apply_camera_layout(&mut self) {
         let Method::Layout(arrangement) = self.calib.method else { return };
         if self.recording.is_some() {
-            self.status = "Stop recording before changing the cameras".to_owned();
+            self.status = t!("Mocap.Status.StopBeforeCameras").to_string();
             return;
         }
         let Some(cameras) = self.tracked_cameras() else { return };
         let placements = arrange(arrangement, &cameras, self.calib.distance, self.calib.height, 1.0, self.calib.hfov_deg);
         let Some(rig) = rig_from_placements(&placements) else {
-            self.status = "Placing cameras needs at least two cameras with Track body running".to_owned();
+            self.status = t!("Mocap.Status.PlaceNeedsTwo").to_string();
             return;
         };
-        self.status = format!("{} cameras placed in a {}", rig.cameras.len(), arrangement.name().to_lowercase());
+        self.status = match arrangement {
+            Arrangement::Ring => t!("Mocap.Status.PlacedRing", count = rig.cameras.len()).to_string(),
+            Arrangement::Arc => t!("Mocap.Status.PlacedArc", count = rig.cameras.len()).to_string(),
+            Arrangement::Line => t!("Mocap.Status.PlacedLine", count = rig.cameras.len()).to_string(),
+        };
         self.calib.checks.clear();
         self.calib.rms_px = Some(0.0);
         self.camera_rig = Some(rig);
@@ -224,7 +229,7 @@ impl SessionModel {
     pub fn start_camera_calibration(&mut self) {
         let trackers = self.running_trackers();
         if trackers.len() < 2 {
-            self.status = "Calibration needs at least two cameras with Track body running".to_owned();
+            self.status = t!("Mocap.Status.CalibNeedsTwo").to_string();
             return;
         }
         let mut specs = Vec::new();
@@ -238,7 +243,7 @@ impl SessionModel {
                 .and_then(|s| s.video.latest())
                 .map(|f| (f.width, f.height));
             let Some((width, height)) = size else {
-                self.status = format!("Camera {camera_id} has not delivered a frame yet");
+                self.status = t!("Mocap.Status.NoFrameYet", id = camera_id).to_string();
                 return;
             };
             specs.push(CameraSpec { id: camera_id.to_owned(), width, height });
@@ -254,7 +259,7 @@ impl SessionModel {
         flow.checks.clear();
         flow.rms_px = None;
         flow.phase = Phase::Guiding;
-        self.status = "Calibrating: follow the instructions, all cameras should see you".to_owned();
+        self.status = t!("Mocap.Status.CalibFollow").to_string();
     }
 
     /// Back to the setup choices (the solved cameras stay until a new setup replaces them).
@@ -325,7 +330,7 @@ impl SessionModel {
         let Some(result) = self.calib.slot.lock().take() else { return false };
         match result {
             Ok((rig, checks)) => {
-                self.status = format!("Cameras calibrated: {:.1} px reprojection error", rig.rms_px);
+                self.status = t!("Mocap.Status.Calibrated", rms = format!("{:.1}", rig.rms_px)).to_string();
                 self.calib.rms_px = Some(rig.rms_px);
                 self.calib.checks = checks;
                 self.camera_rig = Some(rig);
@@ -333,7 +338,7 @@ impl SessionModel {
                 self.calib.phase = Phase::Done;
             }
             Err(reason) => {
-                self.status = format!("Calibration failed: {reason}");
+                self.status = t!("Mocap.Status.CalibFailed", reason = reason).to_string();
                 self.calib.phase = Phase::Failed(reason);
             }
         }
@@ -345,7 +350,7 @@ impl SessionModel {
         let mut frames = Vec::new();
         for (id, _) in &calib.trackers {
             let Some(entry) = sources.iter().find(|s| s.descriptor.id == *id && s.running()) else {
-                calib.phase = Phase::Failed(format!("{id} stopped while calibrating"));
+                calib.phase = Phase::Failed(t!("Mocap.Status.StoppedWhileCalibrating", id = id).to_string());
                 return true;
             };
             frames.push(entry.bus.latest());
@@ -397,10 +402,10 @@ impl SessionModel {
     /// A short line for the HUD describing the calibration.
     pub fn calibration_summary(&self) -> Option<String> {
         match &self.calib.phase {
-            Phase::Idle | Phase::Done => self.camera_rig.as_ref().map(|r| format!("Cameras calibrated ({:.1} px)", r.rms_px)),
-            Phase::Guiding => Some(format!("Calibrating: {} samples", self.calib.collected)),
-            Phase::Solving => Some("Calibrating: solving...".to_owned()),
-            Phase::Failed(reason) => Some(format!("Calibration failed: {reason}")),
+            Phase::Idle | Phase::Done => self.camera_rig.as_ref().map(|r| t!("Mocap.Summary.Calibrated", rms = format!("{:.1}", r.rms_px)).to_string()),
+            Phase::Guiding => Some(t!("Mocap.Summary.Calibrating", count = self.calib.collected).to_string()),
+            Phase::Solving => Some(t!("Mocap.Summary.Solving").to_string()),
+            Phase::Failed(reason) => Some(t!("Mocap.Status.CalibFailed", reason = reason).to_string()),
         }
     }
 }

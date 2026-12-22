@@ -5,6 +5,8 @@
 //! panel canvas), the fused scene, sources, timeline (virtualized lanes) and inspector,
 //! all over one [`SessionModel`].
 
+rust_i18n::i18n!("locales", fallback = "en");
+
 mod blit;
 mod character_view;
 mod curves;

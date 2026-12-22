@@ -3,6 +3,7 @@
 //! 3D view, built by `mocap_capture::build_scene` from all running sources (or
 //! from the take at the playhead).
 
+use rust_i18n::t;
 use super::scene_mesh::SceneMesh;
 use crate::character_view::View;
 use crate::model::SessionModel;
@@ -39,11 +40,11 @@ pub struct ScenePanel {
 impl ScenePanel {
     /// Asks for a humanoid glTF (.glb) and shows it in place of the bundled character.
     fn choose_character(&mut self, cx: &mut Context<Self>) {
-        let picked = cx.prompt_for_paths(PathPromptOptions { files: true, directories: false, multiple: false, prompt: Some("Choose a humanoid character (.glb)".into()) });
+        let picked = cx.prompt_for_paths(PathPromptOptions { files: true, directories: false, multiple: false, prompt: Some(t!("Mocap.Dialog.ChooseCharacter").to_string().into()) });
         cx.spawn(async move |this, cx| {
             let Ok(Ok(Some(paths))) = picked.await else { return };
             let Some(path) = paths.into_iter().next() else { return };
-            let loaded = engine_fs::virtual_fs::read_file(&path).map_err(|e| format!("could not read {}: {e}", path.display())).and_then(|bytes| mocap_capture::Character::from_glb(&bytes).map_err(|e| e.to_string()));
+            let loaded = engine_fs::virtual_fs::read_file(&path).map_err(|e| t!("Mocap.Error.CouldNotRead", path = path.display(), error = e).to_string()).and_then(|bytes| mocap_capture::Character::from_glb(&bytes).map_err(|e| e.to_string()));
             let _ = this.update(cx, |this, cx| {
                 match loaded {
                     Ok(character) => {
@@ -185,7 +186,7 @@ impl Panel for ScenePanel {
     }
 
     fn title(&self, _window: &Window, _cx: &App) -> AnyElement {
-        div().text_sm().child("Scene").into_any_element()
+        div().text_sm().child(t!("Mocap.Panel.Scene").to_string()).into_any_element()
     }
 
     fn dump(&self, _cx: &App) -> ui::dock::PanelState {
@@ -211,20 +212,20 @@ impl ScenePanel {
         let mut rows = Vec::new();
         if let Some(subject) = &scene.subject {
             let kind = match subject.figure.source {
-                FigureSource::Skeleton => "fused character",
-                FigureSource::Keypoints => "camera keypoints only (2D, flat)",
-                FigureSource::Triangulated => "triangulated from the calibrated cameras (3D)",
+                FigureSource::Skeleton => t!("Mocap.Scene.Fused").to_string(),
+                FigureSource::Keypoints => t!("Mocap.Scene.Keypoints").to_string(),
+                FigureSource::Triangulated => t!("Mocap.Scene.Triangulated").to_string(),
             };
             rows.push(row(palette.centre, format!("{}: {kind}", subject.label)));
             rows.extend(subject.contributions.iter().map(|c| row(palette.left, format!("  {} <- {}", c.what, c.source))));
             if !subject.figure.from_keypoints.is_empty() {
-                rows.push(row(palette.filled, format!("  {} joint(s) filled from the camera", subject.figure.from_keypoints.len())));
+                rows.push(row(palette.filled, format!("  {}", t!("Mocap.Scene.Filled", count = subject.figure.from_keypoints.len()).to_string())));
             }
         }
-        rows.extend(scene.axes.iter().map(|a| row(palette.axes[0], format!("{}: sensor (unassigned)", a.label))));
+        rows.extend(scene.axes.iter().map(|a| row(palette.axes[0], t!("Mocap.Scene.Sensor", label = a.label).to_string())));
         rows.extend(scene.cameras.iter().map(|c| {
-            let (color, note) = if c.calibrated { (palette.filled, "camera, calibrated position") } else { (palette.camera, "camera (position unknown: not calibrated)") };
-            row(color, format!("{}: {note}", c.label))
+            let (color, note) = if c.calibrated { (palette.filled, t!("Mocap.Scene.CameraCalibrated", label = c.label).to_string()) } else { (palette.camera, t!("Mocap.Scene.CameraUnknown", label = c.label).to_string()) };
+            row(color, note)
         }));
         rows
     }
@@ -285,8 +286,8 @@ impl Render for ScenePanel {
                 div().absolute().top_1().right_2().child(
                     h_flex()
                         .gap_1()
-                        .child(Button::new("scene-character").label("Character...").ghost().xsmall().on_click(cx.listener(|this, _, _, cx| this.choose_character(cx))))
-                        .child(Button::new("scene-mesh").label(if self.show_mesh { "Show skeleton" } else { "Show character" }).ghost().xsmall().on_click(cx.listener(|this, _, _, cx| {
+                        .child(Button::new("scene-character").label(t!("Mocap.Scene.Character").to_string()).ghost().xsmall().on_click(cx.listener(|this, _, _, cx| this.choose_character(cx))))
+                        .child(Button::new("scene-mesh").label(if self.show_mesh { t!("Mocap.Scene.ShowSkeleton").to_string() } else { t!("Mocap.Scene.ShowCharacter").to_string() }).ghost().xsmall().on_click(cx.listener(|this, _, _, cx| {
                             this.show_mesh = !this.show_mesh;
                             cx.notify();
                         }))),
@@ -300,9 +301,9 @@ impl Render for ScenePanel {
                     .right_2()
                     .gap_0p5()
                     .child(div().text_xs().text_color(theme.muted_foreground).child(if empty {
-                        "Nothing in the scene yet: start a source, or open a take"
+                        t!("Mocap.Scene.Empty").to_string()
                     } else {
-                        "Drag to orbit, scroll to zoom"
+                        t!("Mocap.Scene.Controls").to_string()
                     }))
                     .children(note.map(|n| div().text_xs().text_color(theme.danger).child(n)))
                     .children(legend),

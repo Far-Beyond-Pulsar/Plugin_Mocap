@@ -1,0 +1,228 @@
+# mocap plugin, editor UI - en
+
+Mocap.Diagram.Ring: "Ring: cameras evenly around the subject"
+Mocap.Diagram.Arc: "Arc: cameras in front, like a stage"
+Mocap.Diagram.Line: "Line: a wall of cameras"
+Mocap.Diagram.Body: "Movement: cameras anywhere, positions found from the subject's movement"
+Mocap.Diagram.Space: The space to keep clear around the subject
+Mocap.Diagram.Wand: "Light: wave a flashlight through the space the cameras share"
+Mocap.Preview.Close: Close
+Mocap.Toolbar.Record: Record
+Mocap.Toolbar.Stop: Stop
+Mocap.Toolbar.StopRecording: Stop recording
+Mocap.Toolbar.RecordTooltip: Record every running pose and sensor source
+Mocap.Toolbar.Marker: Marker
+Mocap.Toolbar.NotSetUp: "Cameras not set up: see the Setup tab"
+Mocap.Status.Recording: REC %{frames} frames, %{gaps} gap, %{dropped} dropped
+Mocap.Status.RecordBlocked: "Record: %{reason}"
+Mocap.Status.SourcesLive: "%{live} of %{total} sources live"
+Mocap.Record.NothingHint: "Nothing to record: press Track body on a camera, or start a pose or sensor source (Synthetic, VMC, Sensor)."
+Mocap.Status.AlreadyListed: "%{name} is already in the list"
+Mocap.Status.PoseModel: "Pose model: %{path}"
+Mocap.Status.StopBeforeRemove: Stop recording before removing a source that is recording
+Mocap.Status.SourcesFixed: "The recording's sources are fixed: stop recording to change them"
+Mocap.Status.NoCameraSupport: This build has no camera support (the `camera` feature)
+Mocap.Status.AlignNeedsTwo: Aligning clocks needs two or more running pose or sensor sources
+Mocap.Status.ClocksAligned: "Clocks aligned to %{reference}: %{clear} of %{total} sources matched; the rest did not move enough or matched no one lag"
+Mocap.Status.ClocksCleared: Clock offsets cleared
+Mocap.Status.Frames: "%{count} frames"
+Mocap.Status.DamagedTruncated: "Opened with damage: %{blocks} bad block(s), the file is truncated"
+Mocap.Status.Damaged: "Opened with damage: %{blocks} bad block(s)"
+Mocap.Status.RecordingStopped: "Recording stopped: %{error}"
+Mocap.Status.NothingToRecord: Nothing to record
+Mocap.Status.CouldNotCreate: "Could not create %{path}: %{error}"
+Mocap.Status.RecordingSources: Recording %{count} source(s)
+Mocap.Status.CouldNotFinish: "Could not finish the take: %{error}"
+Mocap.Status.NoLivePose: No live pose to calibrate from
+Mocap.Status.PoseCalibrated: Calibrated to the current pose
+Mocap.Error.CouldNotRead: "could not read %{path}: %{error}"
+Mocap.Error.NoPoseModel: "No pose model: none is built in and none is at %{path}. Use Pose model to choose a single-person keypoint ONNX (MoveNet-style, 17 keypoints)."
+Mocap.Error.NoBodyTracking: This build has no body tracking (the `pose` feature).
+Mocap.Status.NoFrameYet: Camera %{id} has not delivered a frame yet
+Mocap.Status.StopBeforeCameras: Stop recording before changing the cameras
+Mocap.Status.PlaceNeedsTwo: Placing cameras needs at least two cameras with Track body running
+Mocap.Status.PlacedRing: "%{count} cameras placed in a ring"
+Mocap.Status.PlacedArc: "%{count} cameras placed in an arc"
+Mocap.Status.PlacedLine: "%{count} cameras placed in a line"
+Mocap.Status.CalibNeedsTwo: Calibration needs at least two cameras with Track body running
+Mocap.Status.CalibFollow: "Calibrating: follow the instructions, all cameras should see you"
+Mocap.Summary.Calibrated: Cameras calibrated (%{rms} px)
+Mocap.Summary.Calibrating: "Calibrating: %{count} samples"
+Mocap.Summary.Solving: "Calibrating: solving..."
+Mocap.Status.CalibFailed: "Calibration failed: %{reason}"
+Mocap.Status.Calibrated: "Cameras calibrated: %{rms} px reprojection error"
+Mocap.Status.StoppedWhileCalibrating: "%{id} stopped while calibrating"
+Mocap.Status.LightNeedsTwo: Calibrating with a light needs at least two running cameras
+Mocap.Status.WaveLight: Wave the light through the space the cameras share
+Mocap.Check.ReprojectionDetail: "%{rms} px over %{points} points"
+Mocap.Check.LensDetail: "%{id}: focal %{focal} px, distortion %{k1} %{k2}"
+Mocap.Check.CoverageDetail: "%{id}: the light covered %{percent}% of the image"
+Mocap.Inspector.Take: Take
+Mocap.Inspector.Loading: Loading...
+Mocap.Inspector.NoTake: No take open
+Mocap.Inspector.Name: Name
+Mocap.Inspector.Frames: Frames
+Mocap.Inspector.Rate: Rate
+Mocap.Inspector.Length: Length
+Mocap.Inspector.Markers: Markers
+Mocap.Inspector.Sources: Sources
+Mocap.Inspector.Rig: Rig
+Mocap.Inspector.Kind: Kind
+Mocap.Inspector.Storage: Storage
+Mocap.Inspector.Gaps: Gaps
+Mocap.Inspector.RigValue: "%{name} (%{joints} joints, %{channels} channels)"
+Mocap.Inspector.Channel: Channel
+Mocap.Inspector.SelectChannel: Select a channel in the timeline
+Mocap.Inspector.GapsValue: "%{gaps} of %{frames} frames"
+Mocap.Inspector.LiveFilter: Live filter (One Euro)
+Mocap.Inspector.Enabled: Enabled
+Mocap.Inspector.Off: "Off"
+Mocap.Inspector.Smoothing: Smoothing %{value} Hz
+Mocap.Inspector.Response: Response %{value}
+Mocap.Inspector.FilterHelp: Lower smoothing is steadier and lags more; response lets fast motion through.
+Mocap.Inspector.Calibration: Calibration
+Mocap.Inspector.State: State
+Mocap.Inspector.Calibrated: Calibrated
+Mocap.Inspector.Uncalibrated: Uncalibrated
+Mocap.Inspector.HeightScale: Height scale
+Mocap.Inspector.CalibrateTPose: Calibrate (T-pose)
+Mocap.Inspector.Clear: Clear
+Mocap.Panel.Inspector: Inspector
+Mocap.Dialog.OpenTake: Open a .mocap take
+Mocap.Dialog.ChoosePoseModel: Choose a single-person keypoint model (.onnx)
+Mocap.Dialog.ChooseCharacter: Choose a humanoid character (.glb)
+Mocap.Scene.Character: Character...
+Mocap.Scene.ShowSkeleton: Show skeleton
+Mocap.Scene.ShowCharacter: Show character
+Mocap.Scene.Empty: "Nothing in the scene yet: start a source, or open a take"
+Mocap.Scene.Controls: Drag to orbit, scroll to zoom
+Mocap.Scene.Fused: fused character
+Mocap.Scene.Keypoints: camera keypoints only (2D, flat)
+Mocap.Scene.Triangulated: triangulated from the calibrated cameras (3D)
+Mocap.Scene.Filled: "%{count} joint(s) filled from the camera"
+Mocap.Scene.Sensor: "%{label}: sensor (unassigned)"
+Mocap.Scene.CameraCalibrated: "%{label}: camera, calibrated position"
+Mocap.Scene.CameraUnknown: "%{label}: camera (position unknown: not calibrated)"
+Mocap.Panel.Scene: Scene
+Mocap.Setup.Enlarge: Click to enlarge
+Mocap.Method.Ring: Ring
+Mocap.Method.Arc: Arc
+Mocap.Method.Line: Line
+Mocap.Method.Light: Light
+Mocap.Method.Movement: Movement
+Mocap.Method.RingHelp: "Cameras evenly around you, all aimed at you: the best coverage of the whole body. Placed exactly from the numbers below; no movement needed."
+Mocap.Method.ArcHelp: Cameras over a half circle in front of you, like a desk or a stage. Placed exactly from the numbers below; no movement needed.
+Mocap.Method.LineHelp: Cameras side by side in a row facing you, a wall of cameras. Placed exactly from the numbers below; no movement needed.
+Mocap.Method.LightHelp: "The most accurate. In a dim room, wave a phone flashlight or an LED through the space the cameras share. Every camera that sees it gives an exact point: the cameras' positions, focal lengths and lens distortion come out together. Touch the floor with it once."
+Mocap.Method.MovementHelp: "Cameras anywhere, no light needed: their positions are worked out from you doing a few guided movements. Needs the cameras to see overlapping parts of you, and guesses the lenses; the least exact method."
+Mocap.Guide.Done: done
+Mocap.Guide.Now: now
+Mocap.Step.Neutral: Stand still
+Mocap.Step.RaiseLeftHand: Left hand up
+Mocap.Step.RaiseRightHand: Right hand up
+Mocap.Step.ArmsOut: Arms out
+Mocap.Step.SwingArms: Swing arms
+Mocap.Step.WalkInPlace: Walk in place
+Mocap.Step.JogInPlace: Jog in place
+Mocap.Step.TurnAround: Turn around
+Mocap.Instruction.Neutral: Stand in the middle of the capture area, arms relaxed at your sides
+Mocap.Instruction.RaiseLeftHand: Raise your LEFT hand (the one on your left side) up high, above your head if you can, and hold it
+Mocap.Instruction.RaiseRightHand: Raise your RIGHT hand (the one on your right side) up high, above your head if you can, and hold it
+Mocap.Instruction.ArmsOut: Hold both arms straight out to the sides (a T)
+Mocap.Instruction.SwingArms: Swing both arms forward and back at your waist
+Mocap.Instruction.WalkInPlace: Walk in place
+Mocap.Instruction.JogInPlace: Jog in place
+Mocap.Instruction.TurnAround: Slowly turn all the way around
+Mocap.Check.Reprojection: Reprojection
+Mocap.Check.Lens: Lens
+Mocap.Check.Coverage: Coverage
+Mocap.Check.ArmSpan: Arm span matches the body
+Mocap.Guide.Finished: "Steps done. Keep moving: walk around, turn, reach with both arms"
+Mocap.Guide.GotIt: "Got it: keep going"
+Mocap.Guide.Waiting: Waiting for the movement. Every camera should see you.
+Mocap.Section.Guided: Guided movements
+Mocap.Guide.Samples: "%{count} samples (it solves at %{target}, or press Solve now from %{min})"
+Mocap.Button.SkipStep: Skip step
+Mocap.Button.SolveNow: Solve now
+Mocap.Button.Cancel: Cancel
+Mocap.Wand.Moments: "%{count} moments"
+Mocap.Wand.OfImage: "%{percent}% of image"
+Mocap.Section.Wave: Wave the light
+Mocap.Wand.Instructions: "Wave it slowly through the space the cameras share: high and low, near and far, into every corner of each camera's image. Touch the floor once."
+Mocap.Wand.Progress: "%{count} moments (it solves at %{target}, or press Solve now from %{min})"
+Mocap.Wand.Hint: "A small ring marks the light in each camera view. Only one bright point should be in view: dim the room and cover other lights."
+Mocap.Check.Pass: pass
+Mocap.Check.Fail: FAIL
+Mocap.Section.Result: Result
+Mocap.Result.Cameras: "%{count} cameras, spread %{spread} deg between them."
+Mocap.Result.Samples: "%{count} samples, spread %{spread} deg between cameras. %{cameras}"
+Mocap.Button.ChangeSetup: Change setup
+Mocap.Ready.NoneRunning: No camera is running. Add cameras in Sources and start them.
+Mocap.Ready.NoneTracking: No camera is tracking the body. Add cameras in Sources and press Track body on each.
+Mocap.Ready.OneRunning: 1 camera is running. Calibration needs at least two.
+Mocap.Ready.OneTracking: 1 camera is tracking the body. Calibration needs at least two.
+Mocap.Ready.ManyRunning: "%{count} cameras are running."
+Mocap.Ready.ManyTracking: "%{count} cameras are tracking the body."
+Mocap.Section.Cameras: 1  Cameras
+Mocap.Section.Method: 2  Method
+Mocap.Section.Distances: 3  Distances
+Mocap.Layout.Distance: Distance
+Mocap.Layout.LensHeight: Lens height
+Mocap.Layout.Fov: Field of view
+Mocap.Layout.HideSpace: Hide the space you need
+Mocap.Layout.ShowSpace: Show the space you need
+Mocap.Section.Size: 3  Size of the space
+Mocap.Size.Help: Measure the distance between the first two cameras (the first two sources), lens to lens. It is the one measurement the light cannot make.
+Mocap.Size.OneToTwo: Camera 1 to 2
+Mocap.Section.Place: 4  Place the cameras
+Mocap.Section.WaveStep: 4  Wave the light
+Mocap.Section.Calibrate: 3  Calibrate
+Mocap.Start.Order: Cameras are assigned in the order of their sources.
+Mocap.Button.PlaceCameras: Place cameras
+Mocap.Button.StartWaving: Start waving
+Mocap.Button.StartGuided: Start guided calibration
+Mocap.Clocks.NoMatch: no clear match
+Mocap.Clocks.NotAligned: not aligned
+Mocap.Clocks.NoMovement: no movement to go by
+Mocap.Section.Clocks: Clocks
+Mocap.Clocks.Help: "Each source stamps its frames on its own clock. Move for a few seconds with every camera and sensor on you, then align: the offsets come from how the sources moved."
+Mocap.Button.AlignClocks: Align clocks
+Mocap.Button.Reset: Reset
+Mocap.Neutral.Taken: Neutral pose taken (height scale %{scale})
+Mocap.Neutral.None: No neutral pose taken
+Mocap.Section.Neutral: Neutral pose
+Mocap.Neutral.Help: "Stand in a T-pose and press Take: the rig is zeroed to it."
+Mocap.Button.TakeTPose: Take T-pose
+Mocap.Panel.Setup: Setup
+Mocap.Section.Calibrating: Calibrating
+Mocap.Guide.Solving: Solving the camera positions...
+Mocap.Source.Stopped: Stopped
+Mocap.Source.Starting: Starting
+Mocap.Source.Live: Live %{rate} Hz
+Mocap.Source.Start: Start
+Mocap.Source.TrackBody: Track body
+Mocap.Source.TrackTooltip: "Run the pose model on this camera: keypoints appear on the feed and are recorded"
+Mocap.Source.Remove: Remove
+Mocap.Source.Synthetic: Synthetic
+Mocap.Source.VmcTooltip: Listen for VMC/OSC (the next free UDP port from 39539); add one per performer
+Mocap.Source.OpenTake: Open take
+Mocap.Source.OpenTakeTooltip: Open a recorded .mocap take
+Mocap.Source.Sensor: Sensor
+Mocap.Source.SensorTooltip: "An OSC sensor (IMU: /imu/quat, /imu/accel, /imu/gyro) on the next free port from 9100"
+Mocap.Source.PoseModel: Pose model
+Mocap.Source.PoseModelTooltip: Choose the ONNX keypoint model used by Track body (built-in MoveNet Lightning unless a file exists at %{path})
+Mocap.Source.FindCameras: Find cameras
+Mocap.Source.Looking: Looking for cameras...
+Mocap.Source.AddCamera: Add %{name}
+Mocap.Source.Empty: No sources yet. Add a synthetic figure, a VMC listener or a camera.
+Mocap.Timeline.Position: Frame %{frame} / %{total}  %{seconds} s
+Mocap.Timeline.Fit: Fit
+Mocap.Timeline.Channels: Channels
+Mocap.Timeline.Loading: Loading the take...
+Mocap.Timeline.NoTake: No take open.
+Mocap.Timeline.Help: Start a pose source (Synthetic or VMC) and press Record, or open a recorded take.
+Mocap.Panel.Timeline: Timeline
+Mocap.View.Skeleton: Skeleton
+Mocap.View.Mirror: Mirror
+Mocap.View.NoCamera: No camera running. Add one in Sources, or start a pose source.
+Mocap.Panel.Camera: Camera

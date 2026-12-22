@@ -7,6 +7,7 @@
 //! services owned by the sources; file work is an editor task whose result
 //! lands in a slot this model polls from `pump`.
 
+use rust_i18n::t;
 use editor_task_queue::{TaskDescription, TaskDuration};
 use engine_fs::virtual_fs;
 use mocap_capture::{
@@ -244,10 +245,8 @@ impl SessionModel {
     }
 
     /// Why Record would do nothing right now, for the button's tooltip and the HUD.
-    pub fn record_blocker(&self) -> Option<&'static str> {
-        (self.recording.is_none() && !self.live_poses()).then_some(
-            "Nothing to record: press Track body on a camera, or start a pose or sensor source (Synthetic, VMC, Sensor).",
-        )
+    pub fn record_blocker(&self) -> Option<String> {
+        (self.recording.is_none() && !self.live_poses()).then(|| t!("Mocap.Record.NothingHint").to_string())
     }
 
     /// The file being written, while recording.
@@ -277,7 +276,7 @@ impl SessionModel {
     fn push_source(&mut self, source: Box<dyn CaptureSource>) {
         let descriptor = source.descriptor();
         if self.sources.iter().any(|s| s.descriptor.id == descriptor.id) {
-            self.status = format!("{} is already in the list", descriptor.label);
+            self.status = t!("Mocap.Status.AlreadyListed", name = descriptor.label).to_string();
             return;
         }
         self.sources.push(SourceEntry { descriptor, source, bus: PoseBus::new(1024), video: VideoMailbox::new() });
@@ -317,7 +316,7 @@ impl SessionModel {
 
     /// Uses the ONNX keypoint model at `path` for body tracking.
     pub fn set_pose_model(&mut self, path: PathBuf) {
-        self.status = format!("Pose model: {}", path.display());
+        self.status = t!("Mocap.Status.PoseModel", path = path.display()).to_string();
         *self.pose_path.lock() = path.clone();
         self.pose_model = Some(path);
     }
@@ -367,7 +366,7 @@ impl SessionModel {
             return;
         }
         if self.recording.is_some() && self.sources[index].has_poses() && self.sources[index].running() {
-            self.status = "Stop recording before removing a source that is recording".to_owned();
+            self.status = t!("Mocap.Status.StopBeforeRemove").to_string();
             return;
         }
         self.sources.remove(index);
@@ -378,7 +377,7 @@ impl SessionModel {
     pub fn toggle_source(&mut self, index: usize) {
         let Some(entry) = self.sources.get(index) else { return };
         if self.recording.is_some() && entry.has_poses() {
-            self.status = "The recording's sources are fixed: stop recording to change them".to_owned();
+            self.status = t!("Mocap.Status.SourcesFixed").to_string();
             return;
         }
         if entry.running() {
@@ -458,7 +457,7 @@ impl SessionModel {
     /// Without the `camera` feature there is nothing to list.
     #[cfg(not(feature = "camera"))]
     pub fn refresh_cameras(&mut self) {
-        self.status = "This build has no camera support (the `camera` feature)".to_owned();
+        self.status = t!("Mocap.Status.NoCameraSupport").to_string();
     }
 
     /// Adds the camera `choice` as a source.
@@ -510,11 +509,11 @@ impl SessionModel {
             .or_else(|| self.sources.iter().find(|s| s.has_poses() && s.running()))
             .map(|s| s.descriptor.id.clone());
         let (Some(reference), Some(mix)) = (reference, self.mix.as_mut()) else {
-            self.status = "Aligning clocks needs two or more running pose or sensor sources".to_owned();
+            self.status = t!("Mocap.Status.AlignNeedsTwo").to_string();
             return;
         };
         if mix.ids.len() < 2 {
-            self.status = "Aligning clocks needs two or more running pose or sensor sources".to_owned();
+            self.status = t!("Mocap.Status.AlignNeedsTwo").to_string();
             return;
         }
         let report = mix.mixer.align(&reference, 8.0);
@@ -522,7 +521,7 @@ impl SessionModel {
             self.clock_offsets.insert(id, offset);
         }
         let clear = report.iter().filter(|(id, e)| *id != reference && e.is_some_and(|e| e.margin >= 0.05 && e.correlation >= 0.3)).count();
-        self.status = format!("Clocks aligned to {reference}: {clear} of {} sources matched; the rest did not move enough or matched no one lag", report.len().saturating_sub(1));
+        self.status = t!("Mocap.Status.ClocksAligned", reference = reference, clear = clear, total = report.len().saturating_sub(1)).to_string();
         self.sync_report = report;
     }
 
@@ -536,7 +535,7 @@ impl SessionModel {
                 mix.mixer.set_offset(&id, 0.0);
             }
         }
-        self.status = "Clock offsets cleared".to_owned();
+        self.status = t!("Mocap.Status.ClocksCleared").to_string();
     }
 
     /// The clock offset of source `id`, seconds.
@@ -569,9 +568,11 @@ impl SessionModel {
             match result {
                 Ok((take, report)) => {
                     self.status = if report.is_clean() {
-                        format!("{} frames", take.frame_count())
+                        t!("Mocap.Status.Frames", count = take.frame_count()).to_string()
+                    } else if report.truncated {
+                        t!("Mocap.Status.DamagedTruncated", blocks = report.bad_ranges.len()).to_string()
                     } else {
-                        format!("Opened with damage: {} bad block(s), truncated: {}", report.bad_ranges.len(), report.truncated)
+                        t!("Mocap.Status.Damaged", blocks = report.bad_ranges.len()).to_string()
                     };
                     self.calibration = take.calibration.clone();
                     self.playhead = 0.0;
@@ -626,7 +627,7 @@ impl SessionModel {
     fn record(&mut self, raw: &PoseFrame) {
         let Some(recording) = &mut self.recording else { return };
         if let Err(error) = recording.recorder.push(raw) {
-            self.status = format!("Recording stopped: {error}");
+            self.status = t!("Mocap.Status.RecordingStopped", error = error).to_string();
             self.recording = None;
         }
     }
@@ -673,14 +674,14 @@ impl SessionModel {
         }
         self.sync_mix();
         if self.mix.is_none() {
-            self.status = self.record_blocker().unwrap_or("Nothing to record").to_owned();
+            self.status = self.record_blocker().unwrap_or_else(|| t!("Mocap.Status.NothingToRecord").to_string());
             return;
         }
         let path = self.record_destination();
         let writer = match virtual_fs::open_write(&path) {
             Ok(writer) => writer,
             Err(error) => {
-                self.status = format!("Could not create {}: {error}", path.display());
+                self.status = t!("Mocap.Status.CouldNotCreate", path = path.display(), error = error).to_string();
                 return;
             }
         };
@@ -698,7 +699,7 @@ impl SessionModel {
                 }
                 self.recording = Some(ActiveRecording { recorder, path });
                 self.record_stats = RecordStats::default();
-                self.status = format!("Recording {} source(s)", self.mix.as_ref().map_or(0, |m| m.ids.len()));
+                self.status = t!("Mocap.Status.RecordingSources", count = self.mix.as_ref().map_or(0, |m| m.ids.len())).to_string();
             }
             Err(error) => self.status = error.to_string(),
         }
@@ -736,7 +737,7 @@ impl SessionModel {
             .and_then(|writer| writer.finish().map_err(|e| e.to_string()));
         match result {
             Ok(()) => self.begin_open(path),
-            Err(error) => self.status = format!("Could not finish the take: {error}"),
+            Err(error) => self.status = t!("Mocap.Status.CouldNotFinish", error = error).to_string(),
         }
     }
 
@@ -755,11 +756,11 @@ impl SessionModel {
         // From the filtered pose before any calibration, so calibrating twice
         // does not compound.
         let Some(pose) = self.filtered.clone() else {
-            self.status = "No live pose to calibrate from".to_owned();
+            self.status = t!("Mocap.Status.NoLivePose").to_string();
             return;
         };
         self.calibration = Some(calibrate_neutral(&self.rig, &pose, REFERENCE_HIPS_HEIGHT));
-        self.status = "Calibrated to the current pose".to_owned();
+        self.status = t!("Mocap.Status.PoseCalibrated").to_string();
     }
 
     /// Clears the calibration.
@@ -872,17 +873,14 @@ fn pose_factory(path: Arc<Mutex<PathBuf>>) -> EstimatorFactory {
         // A model on disk (chosen, or in the project) wins over the built-in one.
         let estimator = if virtual_fs::is_file(&path) {
             virtual_fs::read_file(&path)
-                .map_err(|e| format!("could not read {}: {e}", path.display()))
+                .map_err(|e| t!("Mocap.Error.CouldNotRead", path = path.display(), error = e).to_string())
                 .and_then(|bytes| {
                     let name = path.file_stem().and_then(|s| s.to_str()).unwrap_or("pose model");
                     mocap_capture::OnnxPoseEstimator::from_bytes(&bytes, name)
                 })
         } else {
             mocap_capture::OnnxPoseEstimator::bundled().unwrap_or_else(|| {
-                Err(format!(
-                    "No pose model: none is built in and none is at {}. Use Pose model to choose a single-person keypoint ONNX (MoveNet-style, 17 keypoints).",
-                    path.display()
-                ))
+                Err(t!("Mocap.Error.NoPoseModel", path = path.display()).to_string())
             })
         };
         estimator.map(|e| Box::new(e) as Box<dyn mocap_capture::PoseEstimator>)
@@ -892,5 +890,5 @@ fn pose_factory(path: Arc<Mutex<PathBuf>>) -> EstimatorFactory {
 /// Without the `pose` feature a tracker only reports that.
 #[cfg(not(feature = "pose"))]
 fn pose_factory(_path: Arc<Mutex<PathBuf>>) -> EstimatorFactory {
-    Arc::new(|| Err("This build has no body tracking (the `pose` feature).".to_owned()))
+    Arc::new(|| Err(t!("Mocap.Error.NoBodyTracking").to_string()))
 }

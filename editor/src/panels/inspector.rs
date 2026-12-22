@@ -1,5 +1,6 @@
 //! The inspector: the take, the selected channel and the live filter (calibration is in Setup).
 
+use rust_i18n::t;
 use crate::model::SessionModel;
 use gpui::prelude::*;
 use gpui::*;
@@ -20,7 +21,7 @@ impl InspectorPanel {
         Self { model, focus_handle: cx.focus_handle() }
     }
 
-    fn section(title: &'static str, cx: &App) -> Div {
+    fn section(title: String, cx: &App) -> Div {
         v_flex()
             .p_2()
             .gap_1()
@@ -29,7 +30,7 @@ impl InspectorPanel {
             .child(div().text_xs().font_weight(FontWeight::SEMIBOLD).text_color(cx.theme().muted_foreground).child(title))
     }
 
-    fn fact(label: &'static str, value: impl Into<SharedString>, cx: &App) -> impl IntoElement {
+    fn fact(label: String, value: impl Into<SharedString>, cx: &App) -> impl IntoElement {
         h_flex()
             .justify_between()
             .text_xs()
@@ -39,26 +40,26 @@ impl InspectorPanel {
 
     fn take_section(&self, cx: &App) -> impl IntoElement {
         let model = self.model.read(cx);
-        let section = Self::section("Take", cx);
+        let section = Self::section(t!("Mocap.Inspector.Take").to_string(), cx);
         let Some(take) = &model.take else {
-            return section.child(div().text_xs().child(if model.loading { "Loading..." } else { "No take open" }));
+            return section.child(div().text_xs().child(if model.loading { t!("Mocap.Inspector.Loading").to_string() } else { t!("Mocap.Inspector.NoTake").to_string() }));
         };
         let meta = &take.meta;
         section
-            .child(Self::fact("Name", meta.name.clone(), cx))
-            .child(Self::fact("Frames", take.frame_count().to_string(), cx))
-            .child(Self::fact("Rate", format!("{:.3} fps", meta.fps()), cx))
-            .child(Self::fact("Length", format!("{:.2} s", take.duration()), cx))
-            .child(Self::fact("Markers", take.markers.len().to_string(), cx))
-            .child(Self::fact("Sources", meta.sources.iter().map(|s| s.label.as_str()).collect::<Vec<_>>().join(", "), cx))
-            .child(Self::fact("Rig", format!("{} ({} joints, {} channels)", take.rig.name, take.rig.joints.len(), take.rig.channels.len()), cx))
+            .child(Self::fact(t!("Mocap.Inspector.Name").to_string(), meta.name.clone(), cx))
+            .child(Self::fact(t!("Mocap.Inspector.Frames").to_string(), take.frame_count().to_string(), cx))
+            .child(Self::fact(t!("Mocap.Inspector.Rate").to_string(), format!("{:.3} fps", meta.fps()), cx))
+            .child(Self::fact(t!("Mocap.Inspector.Length").to_string(), format!("{:.2} s", take.duration()), cx))
+            .child(Self::fact(t!("Mocap.Inspector.Markers").to_string(), take.markers.len().to_string(), cx))
+            .child(Self::fact(t!("Mocap.Inspector.Sources").to_string(), meta.sources.iter().map(|s| s.label.as_str()).collect::<Vec<_>>().join(", "), cx))
+            .child(Self::fact(t!("Mocap.Inspector.Rig").to_string(), t!("Mocap.Inspector.RigValue", name = take.rig.name, joints = take.rig.joints.len(), channels = take.rig.channels.len()).to_string(), cx))
     }
 
     fn channel_section(&self, cx: &App) -> impl IntoElement {
         let model = self.model.read(cx);
-        let section = Self::section("Channel", cx);
+        let section = Self::section(t!("Mocap.Inspector.Channel").to_string(), cx);
         let (Some(take), Some(channel)) = (&model.take, model.selected_channel) else {
-            return section.child(div().text_xs().child("Select a channel in the timeline"));
+            return section.child(div().text_xs().child(t!("Mocap.Inspector.SelectChannel").to_string()));
         };
         let Some(desc) = take.rig.channels.get(channel) else { return section };
         let at = take.rig.column_offsets()[channel];
@@ -67,10 +68,10 @@ impl InspectorPanel {
             gaps += usize::from(!value.is_finite());
         }
         section
-            .child(Self::fact("Name", desc.name.clone(), cx))
-            .child(Self::fact("Kind", format!("{:?}", desc.kind), cx))
-            .child(Self::fact("Storage", format!("{:?}", desc.quantisation), cx))
-            .child(Self::fact("Gaps", format!("{gaps} of {frames} frames"), cx))
+            .child(Self::fact(t!("Mocap.Inspector.Name").to_string(), desc.name.clone(), cx))
+            .child(Self::fact(t!("Mocap.Inspector.Kind").to_string(), format!("{:?}", desc.kind), cx))
+            .child(Self::fact(t!("Mocap.Inspector.Storage").to_string(), format!("{:?}", desc.quantisation), cx))
+            .child(Self::fact(t!("Mocap.Inspector.Gaps").to_string(), t!("Mocap.Inspector.GapsValue", gaps = gaps, frames = frames).to_string(), cx))
     }
 
     fn filter_section(&self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -84,11 +85,11 @@ impl InspectorPanel {
                 });
             }))
         };
-        Self::section("Live filter (One Euro)", cx)
+        Self::section(t!("Mocap.Inspector.LiveFilter").to_string(), cx)
             .child(
                 h_flex().gap_1().child(
                     Button::new("filter-enabled")
-                        .label(if filter.enabled { "Enabled" } else { "Off" })
+                        .label(if filter.enabled { t!("Mocap.Inspector.Enabled").to_string() } else { t!("Mocap.Inspector.Off").to_string() })
                         .ghost()
                         .small()
                         .selected(filter.enabled)
@@ -106,7 +107,7 @@ impl InspectorPanel {
                     .gap_1()
                     .items_center()
                     .text_xs()
-                    .child(div().w(px(96.)).child(format!("Smoothing {:.2} Hz", filter.min_cutoff)))
+                    .child(div().w(px(96.)).child(t!("Mocap.Inspector.Smoothing", value = format!("{:.2}", filter.min_cutoff)).to_string()))
                     .child(nudge("cutoff-down", "-", |f| FilterSettings { min_cutoff: (f.min_cutoff / 1.25).max(0.05), ..f }))
                     .child(nudge("cutoff-up", "+", |f| FilterSettings { min_cutoff: (f.min_cutoff * 1.25).min(30.0), ..f })),
             )
@@ -115,29 +116,29 @@ impl InspectorPanel {
                     .gap_1()
                     .items_center()
                     .text_xs()
-                    .child(div().w(px(96.)).child(format!("Response {:.2}", filter.beta)))
+                    .child(div().w(px(96.)).child(t!("Mocap.Inspector.Response", value = format!("{:.2}", filter.beta)).to_string()))
                     .child(nudge("beta-down", "-", |f| FilterSettings { beta: (f.beta / 1.5).max(0.001), ..f }))
                     .child(nudge("beta-up", "+", |f| FilterSettings { beta: (f.beta * 1.5).min(20.0), ..f })),
             )
-            .child(div().text_xs().text_color(cx.theme().muted_foreground).child("Lower smoothing is steadier and lags more; response lets fast motion through."))
+            .child(div().text_xs().text_color(cx.theme().muted_foreground).child(t!("Mocap.Inspector.FilterHelp").to_string()))
     }
 
     fn calibration_section(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let calibrated = self.model.read(cx).calibration.is_some();
         let scale = self.model.read(cx).calibration.as_ref().map(|c| c.scale);
-        Self::section("Calibration", cx)
-            .child(Self::fact("State", if calibrated { "Calibrated" } else { "Uncalibrated" }, cx))
-            .when_some(scale, |s, scale| s.child(Self::fact("Height scale", format!("{scale:.3}"), cx)))
+        Self::section(t!("Mocap.Inspector.Calibration").to_string(), cx)
+            .child(Self::fact(t!("Mocap.Inspector.State").to_string(), if calibrated { t!("Mocap.Inspector.Calibrated").to_string() } else { t!("Mocap.Inspector.Uncalibrated").to_string() }, cx))
+            .when_some(scale, |s, scale| s.child(Self::fact(t!("Mocap.Inspector.HeightScale").to_string(), format!("{scale:.3}"), cx)))
             .child(
                 h_flex()
                     .gap_1()
-                    .child(Button::new("calibrate-now").label("Calibrate (T-pose)").ghost().small().on_click(cx.listener(|this, _, _, cx| {
+                    .child(Button::new("calibrate-now").label(t!("Mocap.Inspector.CalibrateTPose").to_string()).ghost().small().on_click(cx.listener(|this, _, _, cx| {
                         this.model.update(cx, |m, cx| {
                             m.calibrate();
                             cx.notify();
                         });
                     })))
-                    .child(Button::new("calibrate-clear").label("Clear").ghost().small().on_click(cx.listener(|this, _, _, cx| {
+                    .child(Button::new("calibrate-clear").label(t!("Mocap.Inspector.Clear").to_string()).ghost().small().on_click(cx.listener(|this, _, _, cx| {
                         this.model.update(cx, |m, cx| {
                             m.clear_calibration();
                             cx.notify();
@@ -161,7 +162,7 @@ impl Panel for InspectorPanel {
     }
 
     fn title(&self, _window: &Window, _cx: &App) -> AnyElement {
-        div().text_sm().child("Inspector").into_any_element()
+        div().text_sm().child(t!("Mocap.Panel.Inspector").to_string()).into_any_element()
     }
 
     fn dump(&self, _cx: &App) -> ui::dock::PanelState {
