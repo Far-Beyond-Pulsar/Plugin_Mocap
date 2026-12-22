@@ -4,12 +4,14 @@
 
 use crate::diagrams::Diagram;
 use crate::model::{CalibrationMethod, CalibrationPhase, SessionModel};
+use editor_task_queue::{TaskDescription, TaskDuration};
 use gpui::prelude::*;
 use gpui::*;
 use mocap_capture::{Arrangement, GuideState, Step, MIN_SAMPLES, SAMPLES_TARGET};
 use ui::button::{Button, ButtonVariants as _};
 use ui::dock::{Panel, PanelEvent};
 use ui::{h_flex, v_flex, ActiveTheme, Disableable as _, Selectable as _, Sizable as _};
+use ui_common::in_task::InTask as _;
 
 /// The calibration and camera setup.
 pub struct SetupPanel {
@@ -22,6 +24,12 @@ pub struct SetupPanel {
 impl SetupPanel {
     pub fn new(model: Entity<SessionModel>, cx: &mut Context<Self>) -> Self {
         cx.observe(&model, |_, _, cx| cx.notify()).detach();
+        cx.in_task(
+            TaskDescription::new("Decode setup illustrations", "assets", TaskDuration::Short),
+            |_| Diagram::decode_all(),
+            |_, (), cx| cx.notify(),
+        )
+        .detach();
         Self { model, focus_handle: cx.focus_handle(), show_space: false }
     }
 }

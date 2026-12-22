@@ -1,7 +1,7 @@
 //! The setup illustrations shown beside each calibration method: rendered scenes of a room with
 //! a mannequin, the cameras and their fields of view, and the distances that matter. They are
 //! PNGs embedded in the plugin (`assets/*.png`), made by `tools/render_setups.py` (Blender), and
-//! decoded once on first use.
+//! decoded once, in a task.
 
 use gpui::RenderImage;
 use std::sync::{Arc, OnceLock};
@@ -49,12 +49,20 @@ impl Diagram {
         Self::ALL.iter().position(|d| *d == self).unwrap_or(0)
     }
 
-    /// The picture, decoded on first use (`None` if it could not be decoded).
+    /// The picture, once [`Self::decode_all`] has run (`None` before, or if
+    /// it could not be decoded). Never decodes: it is called from `render`.
     pub fn image(self) -> Option<Arc<RenderImage>> {
-        static CACHE: OnceLock<Vec<Option<Arc<RenderImage>>>> = OnceLock::new();
-        CACHE.get_or_init(|| Self::ALL.iter().map(|d| decode(d.png())).collect())[self.index()].clone()
+        CACHE.get().and_then(|cache| cache[self.index()].clone())
+    }
+
+    /// Decode every picture, once per process. Six large PNGs: call it from a
+    /// task.
+    pub fn decode_all() {
+        CACHE.get_or_init(|| Self::ALL.iter().map(|d| decode(d.png())).collect());
     }
 }
+
+static CACHE: OnceLock<Vec<Option<Arc<RenderImage>>>> = OnceLock::new();
 
 /// The PNG as an image the UI can draw: its own loader (`img` on bytes) hands the decoded RGBA
 /// frame to `RenderImage` as is, and so does this.
