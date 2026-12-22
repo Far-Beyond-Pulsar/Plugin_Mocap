@@ -16,7 +16,6 @@ pose = ["dep:ort"]
 mocap_format = { path = "../format" }
 nokhwa = { version = "0.10", default-features = false, features = ["input-native"], optional = true }
 image = { workspace = true, optional = true }
-ort = { version = "=2.0.0-rc.15", optional = true, default-features = false, features = ["std", "download-binaries", "tls-native", "copy-dylibs", "api-31"] }
 # Every capture thread is a registered service (the Tasks window lists it).
 editor_task_queue = { workspace = true }
 parking_lot = { workspace = true }
@@ -25,6 +24,11 @@ nalgebra = { version = "0.32", default-features = false, features = ["std"] }
 tracing = { workspace = true }
 # The skinned character (a glTF/GLB, read without its textures).
 gltf = { version = "1", default-features = false, features = ["utils", "names"] }
+
+# ONNX Runtime has no build for Intel macOS or 32-bit x86 and ARM, so there `pose` adds nothing and
+# body tracking reports that. `build.rs` (`onnx_runtime`) states the same platforms.
+[target.'cfg(not(any(target_arch = "x86", target_arch = "arm", all(target_os = "macos", target_arch = "x86_64"))))'.dependencies]
+ort = { version = "=2.0.0-rc.15", optional = true, default-features = false, features = ["std", "download-binaries", "tls-native", "copy-dylibs", "api-31"] }
 
 [dev-dependencies]
 nalgebra = { version = "0.32", default-features = false, features = ["std"] }

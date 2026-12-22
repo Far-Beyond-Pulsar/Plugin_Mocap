@@ -12,7 +12,10 @@ mod guide;
 mod estimator;
 mod keypoints;
 mod layout;
-#[cfg(feature = "pose")]
+#[cfg(onnx_runtime)]
+mod onnx;
+#[cfg(all(feature = "pose", not(onnx_runtime)))]
+#[path = "onnx_unavailable.rs"]
 mod onnx;
 pub mod osc;
 mod mix;
