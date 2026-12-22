@@ -1,4 +1,5 @@
-//! Fetches the bundled body-pose model for the `pose` feature and leaves it in
+//! Sets `onnx_runtime` where the `pose` feature has an ONNX Runtime to link, then
+//! fetches the bundled body-pose model for the `pose` feature and leaves it in
 //! `OUT_DIR/pose_model.onnx` for `include_bytes!`.
 //!
 //! The model is MoveNet SinglePose Lightning (Apache-2.0), as converted to ONNX
@@ -25,8 +26,21 @@ fn main() {
     println!("cargo:rerun-if-changed=build.rs");
     println!("cargo:rerun-if-env-changed=PULSAR_MOCAP_POSE_MODEL_FILE");
     let out = PathBuf::from(std::env::var_os("OUT_DIR").expect("cargo sets OUT_DIR")).join("pose_model.onnx");
-    let bytes = if std::env::var_os("CARGO_FEATURE_POSE").is_some() { obtain() } else { None };
+    println!("cargo:rustc-check-cfg=cfg(onnx_runtime)");
+    let onnx_runtime = std::env::var_os("CARGO_FEATURE_POSE").is_some() && target_has_onnx_runtime();
+    if onnx_runtime {
+        println!("cargo:rustc-cfg=onnx_runtime");
+    }
+    let bytes = if onnx_runtime { obtain() } else { None };
     std::fs::write(&out, bytes.unwrap_or_default()).expect("write the model into OUT_DIR");
+}
+
+/// The platforms `ort` is a dependency on (`Cargo.toml`).
+fn target_has_onnx_runtime() -> bool {
+    let var = |name| std::env::var(name).unwrap_or_default();
+    let arch = var("CARGO_CFG_TARGET_ARCH");
+    let intel_mac = arch == "x86_64" && var("CARGO_CFG_TARGET_OS") == "macos";
+    !(arch == "x86" || arch == "arm" || intel_mac)
 }
 
 fn obtain() -> Option<Vec<u8>> {

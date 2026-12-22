@@ -477,7 +477,7 @@ fn a_tracker_whose_model_does_not_load_reports_why_and_can_start_again() {
     assert!(tracker.start(sink).is_ok(), "stopping lets it start again");
 }
 
-#[cfg(feature = "pose")]
+#[cfg(onnx_runtime)]
 #[test]
 fn the_bundled_model_loads_and_finds_keypoints_in_a_frame() {
     let Some(loaded) = OnnxPoseEstimator::bundled() else {

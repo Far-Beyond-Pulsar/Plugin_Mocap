@@ -123,7 +123,9 @@ sample is `NaN`, never zero. The full specification is in `.agents/MOCAP.md` in 
 | `capture/` | `mocap_capture` | sources, the frame bus, mixing, pose estimation, camera layouts and calibration, scene fusion, the recorder |
 | `editor/` | `mocap_editor` | the dock workspace and its panels |
 
-Features: `camera` (webcams) and `pose` (body tracking), both on by default.
+Features: `camera` (webcams) and `pose` (body tracking), both on by default. ONNX Runtime has no build
+for Intel macOS or 32-bit x86 and ARM: there the editor builds without it and body tracking says it is
+not available.
 
 ## Building and testing
 
