@@ -1,5 +1,6 @@
 //! The mocap editor: one dock workspace over one session model.
 
+use rust_i18n::t;
 use crate::model::SessionModel;
 use crate::panels::{InspectorPanel, ScenePanel, SetupPanel, SourcesPanel, TimelinePanel, ViewportPanel};
 use gpui::*;
@@ -85,7 +86,7 @@ impl MocapEditor {
                                 .border_b_1()
                                 .border_color(theme.border)
                                 .child(div().text_sm().font_weight(FontWeight::SEMIBOLD).child(diagram.title()))
-                                .child(Button::new("mocap-preview-close").icon(IconName::Close).label("Close").ghost().small().on_click(move |_, _, cx| close_button(cx))),
+                                .child(Button::new("mocap-preview-close").icon(IconName::Close).label(t!("Mocap.Preview.Close").to_string()).ghost().small().on_click(move |_, _, cx| close_button(cx))),
                         )
                         .child(div().p_2().child(img(image).w(px(picture_w)).h(px(picture_h)).object_fit(ObjectFit::Contain))),
                 )
@@ -141,8 +142,8 @@ impl MocapEditor {
         };
         let record = Button::new("mocap-record")
             .icon(if recording { IconName::Pause } else { IconName::Circle })
-            .label(if recording { "Stop" } else { "Record" })
-            .tooltip(blocker.unwrap_or(if recording { "Stop recording" } else { "Record every running pose and sensor source" }))
+            .label(if recording { t!("Mocap.Toolbar.Stop").to_string() } else { t!("Mocap.Toolbar.Record").to_string() })
+            .tooltip(blocker.unwrap_or_else(|| if recording { t!("Mocap.Toolbar.StopRecording").to_string() } else { t!("Mocap.Toolbar.RecordTooltip").to_string() }))
             .small()
             .on_click(cx.listener(|this, _, _, cx| {
                 this.model.update(cx, |m, cx| {
@@ -165,14 +166,14 @@ impl MocapEditor {
             .border_b_1()
             .border_color(theme.border)
             .child(record)
-            .child(Button::new("mocap-marker").icon(IconName::Bookmark).label("Marker").ghost().small().on_click(cx.listener(|this, _, _, cx| {
+            .child(Button::new("mocap-marker").icon(IconName::Bookmark).label(t!("Mocap.Toolbar.Marker").to_string()).ghost().small().on_click(cx.listener(|this, _, _, cx| {
                 this.model.update(cx, |m, cx| {
                     m.mark();
                     cx.notify();
                 });
             })))
             .child(div().flex_1())
-            .child(div().text_xs().text_color(theme.muted_foreground).child(summary.unwrap_or_else(|| "Cameras not set up: see the Setup tab".to_owned())))
+            .child(div().text_xs().text_color(theme.muted_foreground).child(summary.unwrap_or_else(|| t!("Mocap.Toolbar.NotSetUp").to_string())))
     }
 
     /// The strip below the panels: what the session is doing.
@@ -182,9 +183,9 @@ impl MocapEditor {
         let live = m.sources.iter().filter(|s| s.running()).count();
         let recording = if m.is_recording() {
             let stats = m.record_stats;
-            format!("REC {} frames, {} gap, {} dropped", stats.frames, stats.gap_frames, m.bus_dropped())
+            t!("Mocap.Status.Recording", frames = stats.frames, gaps = stats.gap_frames, dropped = m.bus_dropped()).to_string()
         } else {
-            m.record_blocker().map(|r| format!("Record: {r}")).unwrap_or_default()
+            m.record_blocker().map(|r| t!("Mocap.Status.RecordBlocked", reason = r).to_string()).unwrap_or_default()
         };
         h_flex()
             .w_full()
@@ -199,7 +200,7 @@ impl MocapEditor {
             .text_color(theme.muted_foreground)
             .child(div().flex_1().min_w_0().truncate().child(m.status.clone()))
             .child(div().child(recording))
-            .child(div().child(format!("{live} of {} sources live", m.sources.len())))
+            .child(div().child(t!("Mocap.Status.SourcesLive", live = live, total = m.sources.len()).to_string()))
     }
 }
 

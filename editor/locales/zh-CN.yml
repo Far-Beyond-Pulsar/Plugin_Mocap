@@ -1,0 +1,228 @@
+# mocap plugin, editor UI - zh-CN
+
+Mocap.Diagram.Ring: 环形：摄像机均匀围绕拍摄对象
+Mocap.Diagram.Arc: 弧形：摄像机在前方，如同舞台
+Mocap.Diagram.Line: 直线：一排摄像机墙
+Mocap.Diagram.Body: 动作：摄像机位置任意，根据拍摄对象的动作求出位置
+Mocap.Diagram.Space: 拍摄对象周围需要留空的区域
+Mocap.Diagram.Wand: 灯光：在各摄像机共同覆盖的空间内挥动手电筒
+Mocap.Preview.Close: 关闭
+Mocap.Toolbar.Record: 录制
+Mocap.Toolbar.Stop: 停止
+Mocap.Toolbar.StopRecording: 停止录制
+Mocap.Toolbar.RecordTooltip: 录制所有正在运行的姿态和传感器来源
+Mocap.Toolbar.Marker: 标记
+Mocap.Toolbar.NotSetUp: 摄像机未设置：请查看“设置”选项卡
+Mocap.Status.Recording: REC %{frames} 帧，缺失 %{gaps}，丢弃 %{dropped}
+Mocap.Status.RecordBlocked: 录制：%{reason}
+Mocap.Status.SourcesLive: "%{total} 个来源中有 %{live} 个正在运行"
+Mocap.Record.NothingHint: 没有可录制的内容：请在摄像机上点击“追踪身体”，或启动姿态或传感器来源（合成、VMC、传感器）。
+Mocap.Status.AlreadyListed: "%{name} 已在列表中"
+Mocap.Status.PoseModel: 姿态模型：%{path}
+Mocap.Status.StopBeforeRemove: 请先停止录制，再移除正在录制的来源
+Mocap.Status.SourcesFixed: 录制期间来源已固定：停止录制后才能更改
+Mocap.Status.NoCameraSupport: 此版本不支持摄像机（`camera` 功能）
+Mocap.Status.AlignNeedsTwo: 对齐时钟需要两个或更多正在运行的姿态或传感器来源
+Mocap.Status.ClocksAligned: 时钟已对齐到 %{reference}：%{total} 个来源中匹配了 %{clear} 个；其余移动不足或未匹配到任何延迟
+Mocap.Status.ClocksCleared: 已清除时钟偏移
+Mocap.Status.Frames: "%{count} 帧"
+Mocap.Status.DamagedTruncated: 已打开损坏的文件：%{blocks} 个坏块，文件被截断
+Mocap.Status.Damaged: 已打开损坏的文件：%{blocks} 个坏块
+Mocap.Status.RecordingStopped: 录制已停止：%{error}
+Mocap.Status.NothingToRecord: 没有可录制的内容
+Mocap.Status.CouldNotCreate: 无法创建 %{path}：%{error}
+Mocap.Status.RecordingSources: 正在录制 %{count} 个来源
+Mocap.Status.CouldNotFinish: 无法完成录制片段：%{error}
+Mocap.Status.NoLivePose: 没有可用于标定的实时姿态
+Mocap.Status.PoseCalibrated: 已按当前姿态标定
+Mocap.Error.CouldNotRead: 无法读取 %{path}：%{error}
+Mocap.Error.NoPoseModel: 没有姿态模型：没有内置模型，%{path} 处也没有。请用“姿态模型”选择单人关键点 ONNX（MoveNet 类型，17 个关键点）。
+Mocap.Error.NoBodyTracking: 此版本不支持身体追踪（`pose` 功能）。
+Mocap.Status.NoFrameYet: 摄像机 %{id} 尚未提供画面
+Mocap.Status.StopBeforeCameras: 请先停止录制，再更改摄像机
+Mocap.Status.PlaceNeedsTwo: 放置摄像机需要至少两台正在追踪身体的摄像机
+Mocap.Status.PlacedRing: "%{count} 台摄像机已按环形放置"
+Mocap.Status.PlacedArc: "%{count} 台摄像机已按弧形放置"
+Mocap.Status.PlacedLine: "%{count} 台摄像机已按直线放置"
+Mocap.Status.CalibNeedsTwo: 标定需要至少两台正在追踪身体的摄像机
+Mocap.Status.CalibFollow: 标定中：请按提示操作，所有摄像机都应能看到你
+Mocap.Summary.Calibrated: 摄像机已标定（%{rms} px）
+Mocap.Summary.Calibrating: 标定中：%{count} 个样本
+Mocap.Summary.Solving: 标定中：正在求解...
+Mocap.Status.CalibFailed: 标定失败：%{reason}
+Mocap.Status.Calibrated: 摄像机已标定：重投影误差 %{rms} px
+Mocap.Status.StoppedWhileCalibrating: "%{id} 在标定过程中停止"
+Mocap.Status.LightNeedsTwo: 用灯光标定需要至少两台正在运行的摄像机
+Mocap.Status.WaveLight: 在各摄像机共同覆盖的空间内挥动灯光
+Mocap.Check.ReprojectionDetail: "%{points} 个点上 %{rms} px"
+Mocap.Check.LensDetail: "%{id}：焦距 %{focal} px，畸变 %{k1} %{k2}"
+Mocap.Check.CoverageDetail: "%{id}：灯光覆盖了画面的 %{percent}%"
+Mocap.Inspector.Take: 录制片段
+Mocap.Inspector.Loading: 正在加载...
+Mocap.Inspector.NoTake: 未打开录制片段
+Mocap.Inspector.Name: 名称
+Mocap.Inspector.Frames: 帧数
+Mocap.Inspector.Rate: 帧率
+Mocap.Inspector.Length: 时长
+Mocap.Inspector.Markers: 标记
+Mocap.Inspector.Sources: 来源
+Mocap.Inspector.Rig: 骨架
+Mocap.Inspector.Kind: 类型
+Mocap.Inspector.Storage: 存储方式
+Mocap.Inspector.Gaps: 缺失
+Mocap.Inspector.RigValue: "%{name}（%{joints} 个关节，%{channels} 个通道）"
+Mocap.Inspector.Channel: 通道
+Mocap.Inspector.SelectChannel: 在时间轴中选择一个通道
+Mocap.Inspector.GapsValue: "%{frames} 帧中有 %{gaps} 帧"
+Mocap.Inspector.LiveFilter: 实时滤波（One Euro）
+Mocap.Inspector.Enabled: 已启用
+Mocap.Inspector.Off: 关闭
+Mocap.Inspector.Smoothing: 平滑 %{value} Hz
+Mocap.Inspector.Response: 响应 %{value}
+Mocap.Inspector.FilterHelp: 平滑值越低越稳定但延迟越大；响应让快速动作通过。
+Mocap.Inspector.Calibration: 标定
+Mocap.Inspector.State: 状态
+Mocap.Inspector.Calibrated: 已标定
+Mocap.Inspector.Uncalibrated: 未标定
+Mocap.Inspector.HeightScale: 身高比例
+Mocap.Inspector.CalibrateTPose: 标定（T 姿势）
+Mocap.Inspector.Clear: 清除
+Mocap.Panel.Inspector: 检查器
+Mocap.Dialog.OpenTake: 打开 .mocap 录制片段
+Mocap.Dialog.ChoosePoseModel: 选择单人关键点模型（.onnx）
+Mocap.Dialog.ChooseCharacter: 选择人形角色（.glb）
+Mocap.Scene.Character: 角色...
+Mocap.Scene.ShowSkeleton: 显示骨骼
+Mocap.Scene.ShowCharacter: 显示角色
+Mocap.Scene.Empty: 场景中还没有内容：启动一个来源或打开录制片段
+Mocap.Scene.Controls: 拖动旋转视角，滚动缩放
+Mocap.Scene.Fused: 融合角色
+Mocap.Scene.Keypoints: 仅摄像机关键点（2D，平面）
+Mocap.Scene.Triangulated: 由已标定摄像机三角化得到（3D）
+Mocap.Scene.Filled: "%{count} 个关节由摄像机补全"
+Mocap.Scene.Sensor: "%{label}：传感器（未分配）"
+Mocap.Scene.CameraCalibrated: "%{label}：摄像机，位置已标定"
+Mocap.Scene.CameraUnknown: "%{label}：摄像机（位置未知：未标定）"
+Mocap.Panel.Scene: 场景
+Mocap.Setup.Enlarge: 点击放大
+Mocap.Method.Ring: 环形
+Mocap.Method.Arc: 弧形
+Mocap.Method.Line: 直线
+Mocap.Method.Light: 灯光
+Mocap.Method.Movement: 动作
+Mocap.Method.RingHelp: 摄像机均匀围绕你并全部对准你：全身覆盖最好。按下方数值精确放置，无需移动。
+Mocap.Method.ArcHelp: 摄像机在你前方呈半圆排列，如桌面或舞台布置。按下方数值精确放置，无需移动。
+Mocap.Method.LineHelp: 摄像机面向你并排成一行，形成摄像机墙。按下方数值精确放置，无需移动。
+Mocap.Method.LightHelp: 最精确的方法。在昏暗房间里，用手机手电筒或 LED 在摄像机共同覆盖的空间内挥动。每台看到它的摄像机都给出一个精确的点：位置、焦距和镜头畸变一起求出。请用它触碰一次地面。
+Mocap.Method.MovementHelp: 摄像机位置任意，无需灯光：通过你做几个引导动作计算其位置。需要各摄像机看到你身体的重叠部分，镜头参数为估计值；是精度最低的方法。
+Mocap.Guide.Done: 完成
+Mocap.Guide.Now: 当前
+Mocap.Step.Neutral: 站立不动
+Mocap.Step.RaiseLeftHand: 举起左手
+Mocap.Step.RaiseRightHand: 举起右手
+Mocap.Step.ArmsOut: 双臂平举
+Mocap.Step.SwingArms: 摆动双臂
+Mocap.Step.WalkInPlace: 原地踏步
+Mocap.Step.JogInPlace: 原地慢跑
+Mocap.Step.TurnAround: 转一圈
+Mocap.Instruction.Neutral: 站在捕捉区域中央，双臂自然下垂
+Mocap.Instruction.RaiseLeftHand: 高举你的左手（你左侧的那只），尽量高过头顶并保持
+Mocap.Instruction.RaiseRightHand: 高举你的右手（你右侧的那只），尽量高过头顶并保持
+Mocap.Instruction.ArmsOut: 双臂向两侧伸直（呈 T 形）
+Mocap.Instruction.SwingArms: 双臂在腰部高度前后摆动
+Mocap.Instruction.WalkInPlace: 原地踏步
+Mocap.Instruction.JogInPlace: 原地慢跑
+Mocap.Instruction.TurnAround: 缓慢转一整圈
+Mocap.Check.Reprojection: 重投影
+Mocap.Check.Lens: 镜头
+Mocap.Check.Coverage: 覆盖范围
+Mocap.Check.ArmSpan: 臂展与身体匹配
+Mocap.Guide.Finished: 步骤完成。请继续活动：走动、转身、伸展双臂
+Mocap.Guide.GotIt: 已识别：请继续
+Mocap.Guide.Waiting: 正在等待动作。所有摄像机都应能看到你。
+Mocap.Section.Guided: 引导动作
+Mocap.Guide.Samples: "%{count} 个样本（达到 %{target} 时求解，或从 %{min} 起点击“立即求解”）"
+Mocap.Button.SkipStep: 跳过步骤
+Mocap.Button.SolveNow: 立即求解
+Mocap.Button.Cancel: 取消
+Mocap.Wand.Moments: "%{count} 个时刻"
+Mocap.Wand.OfImage: 画面的 %{percent}%
+Mocap.Section.Wave: 挥动灯光
+Mocap.Wand.Instructions: 在共同覆盖的空间内缓慢挥动：高处和低处、近处和远处，覆盖每台摄像机画面的各个角落。触碰一次地面。
+Mocap.Wand.Progress: "%{count} 个时刻（达到 %{target} 时求解，或从 %{min} 起点击“立即求解”）"
+Mocap.Wand.Hint: 每个摄像机画面中以小圆环标记灯光。画面中应只有一个亮点：调暗房间并遮住其他光源。
+Mocap.Check.Pass: 通过
+Mocap.Check.Fail: 失败
+Mocap.Section.Result: 结果
+Mocap.Result.Cameras: "%{count} 台摄像机，彼此夹角 %{spread} 度。"
+Mocap.Result.Samples: "%{count} 个样本，摄像机间夹角 %{spread} 度。%{cameras}"
+Mocap.Button.ChangeSetup: 更改设置
+Mocap.Ready.NoneRunning: 没有正在运行的摄像机。请在“来源”中添加并启动摄像机。
+Mocap.Ready.NoneTracking: 没有摄像机在追踪身体。请在“来源”中添加摄像机，并逐个点击“追踪身体”。
+Mocap.Ready.OneRunning: 1 台摄像机正在运行。标定至少需要两台。
+Mocap.Ready.OneTracking: 1 台摄像机正在追踪身体。标定至少需要两台。
+Mocap.Ready.ManyRunning: "%{count} 台摄像机正在运行。"
+Mocap.Ready.ManyTracking: "%{count} 台摄像机正在追踪身体。"
+Mocap.Section.Cameras: 1  摄像机
+Mocap.Section.Method: 2  方法
+Mocap.Section.Distances: 3  距离
+Mocap.Layout.Distance: 距离
+Mocap.Layout.LensHeight: 镜头高度
+Mocap.Layout.Fov: 视场角
+Mocap.Layout.HideSpace: 隐藏所需空间
+Mocap.Layout.ShowSpace: 显示所需空间
+Mocap.Section.Size: 3  空间大小
+Mocap.Size.Help: 测量前两台摄像机（前两个来源）镜头之间的距离。这是灯光无法得出的唯一测量值。
+Mocap.Size.OneToTwo: 摄像机 1 到 2
+Mocap.Section.Place: 4  放置摄像机
+Mocap.Section.WaveStep: 4  挥动灯光
+Mocap.Section.Calibrate: 3  标定
+Mocap.Start.Order: 摄像机按其来源顺序分配。
+Mocap.Button.PlaceCameras: 放置摄像机
+Mocap.Button.StartWaving: 开始挥动
+Mocap.Button.StartGuided: 开始引导标定
+Mocap.Clocks.NoMatch: 无明确匹配
+Mocap.Clocks.NotAligned: 未对齐
+Mocap.Clocks.NoMovement: 没有可参照的动作
+Mocap.Section.Clocks: 时钟
+Mocap.Clocks.Help: 每个来源用自己的时钟给画面打时间戳。让所有摄像机和传感器都捕捉到你并活动几秒钟，然后对齐：偏移量根据各来源的运动得出。
+Mocap.Button.AlignClocks: 对齐时钟
+Mocap.Button.Reset: 重置
+Mocap.Neutral.Taken: 已记录中立姿势（身高比例 %{scale}）
+Mocap.Neutral.None: 尚未记录中立姿势
+Mocap.Section.Neutral: 中立姿势
+Mocap.Neutral.Help: 摆出 T 姿势后点击“记录”：骨架以此归零。
+Mocap.Button.TakeTPose: 记录 T 姿势
+Mocap.Panel.Setup: 设置
+Mocap.Section.Calibrating: 标定中
+Mocap.Guide.Solving: 正在求解摄像机位置...
+Mocap.Source.Stopped: 已停止
+Mocap.Source.Starting: 正在启动
+Mocap.Source.Live: 实时 %{rate} Hz
+Mocap.Source.Start: 启动
+Mocap.Source.TrackBody: 追踪身体
+Mocap.Source.TrackTooltip: 在此摄像机上运行姿态模型：关键点显示在画面上并被录制
+Mocap.Source.Remove: 移除
+Mocap.Source.Synthetic: 合成
+Mocap.Source.VmcTooltip: 监听 VMC/OSC（从 39539 起的下一个空闲 UDP 端口）；每位表演者添加一个
+Mocap.Source.OpenTake: 打开录制片段
+Mocap.Source.OpenTakeTooltip: 打开已录制的 .mocap 片段
+Mocap.Source.Sensor: 传感器
+Mocap.Source.SensorTooltip: OSC 传感器（IMU：/imu/quat、/imu/accel、/imu/gyro），使用从 9100 起的下一个空闲端口
+Mocap.Source.PoseModel: 姿态模型
+Mocap.Source.PoseModelTooltip: 选择“追踪身体”使用的 ONNX 关键点模型（除非 %{path} 处有文件，否则使用内置的 MoveNet Lightning）
+Mocap.Source.FindCameras: 查找摄像机
+Mocap.Source.Looking: 正在查找摄像机...
+Mocap.Source.AddCamera: 添加 %{name}
+Mocap.Source.Empty: 还没有来源。请添加合成人偶、VMC 监听器或摄像机。
+Mocap.Timeline.Position: 帧 %{frame} / %{total}  %{seconds} 秒
+Mocap.Timeline.Fit: 适应
+Mocap.Timeline.Channels: 通道
+Mocap.Timeline.Loading: 正在加载录制片段...
+Mocap.Timeline.NoTake: 未打开录制片段。
+Mocap.Timeline.Help: 启动一个姿态来源（合成或 VMC）并点击“录制”，或打开已录制的片段。
+Mocap.Panel.Timeline: 时间轴
+Mocap.View.Skeleton: 骨骼
+Mocap.View.Mirror: 镜像
+Mocap.View.NoCamera: 没有正在运行的摄像机。请在“来源”中添加，或启动一个姿态来源。
+Mocap.Panel.Camera: 摄像机
