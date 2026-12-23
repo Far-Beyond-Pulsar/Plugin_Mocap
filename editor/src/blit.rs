@@ -222,6 +222,7 @@ impl FrameBlit {
             format,
             usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
             view_formats: &[],
+            texture_binding_view_dimension: None,
         });
         let params = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("mocap video params"),
@@ -254,7 +255,7 @@ impl FrameBlit {
         size: (u32, u32),
         order: &[String],
         mirror: bool,
-    ) -> wgpu::SubmissionIndex {
+    ) -> Option<wgpu::SubmissionIndex> {
         for (index, key) in order.iter().enumerate() {
             let Some(video) = self.feeds.get(key) else { continue };
             let rect = tile_rect((video.width, video.height), size, index, order.len());
