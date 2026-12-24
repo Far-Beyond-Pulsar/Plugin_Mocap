@@ -38,7 +38,7 @@ impl InspectorPanel {
             .child(div().truncate().child(value.into()))
     }
 
-    fn take_section(&self, cx: &App) -> impl IntoElement {
+    fn take_section(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let model = self.model.read(cx);
         let section = Self::section(t!("Mocap.Inspector.Take").to_string(), cx);
         let Some(take) = &model.take else {
@@ -53,6 +53,19 @@ impl InspectorPanel {
             .child(Self::fact(t!("Mocap.Inspector.Markers").to_string(), take.markers.len().to_string(), cx))
             .child(Self::fact(t!("Mocap.Inspector.Sources").to_string(), meta.sources.iter().map(|s| s.label.as_str()).collect::<Vec<_>>().join(", "), cx))
             .child(Self::fact(t!("Mocap.Inspector.Rig").to_string(), t!("Mocap.Inspector.RigValue", name = take.rig.name, joints = take.rig.joints.len(), channels = take.rig.channels.len()).to_string(), cx))
+            .child(
+                Button::new("make-animation")
+                    .label(t!("Mocap.Inspector.MakeAnimation").to_string())
+                    .tooltip(t!("Mocap.Inspector.MakeAnimationHint").to_string())
+                    .small()
+                    .loading(model.making_animation)
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.model.update(cx, |model, cx| {
+                            model.make_animation();
+                            cx.notify();
+                        });
+                    })),
+            )
     }
 
     fn channel_section(&self, cx: &App) -> impl IntoElement {

@@ -31,6 +31,7 @@ mod sync;
 mod blob;
 mod anatomy;
 mod bundle;
+mod bvh;
 mod character;
 mod wand;
 mod synthetic;
@@ -52,6 +53,7 @@ pub use mix::{merge_rigs, MixInput, Mixer, DEFAULT_DELAY_S, DEFAULT_RATE_HZ, MAX
 pub use anatomy::Anatomy;
 pub use character::{BodyPoints, Bone, Character, CharacterError, Side, Vertex as CharacterVertex};
 pub use solver::{BodySolver, Solved, LINK_COUNT};
+pub use bvh::take_to_bvh;
 pub use bundle::{bundle_adjust, Observation as BundleObservation, Options as BundleOptions, Report as BundleReport};
 pub use blob::{find_light, LightSpot, LightTracker};
 pub use wand::{WandCalibrator, WandError, WandResult, MAX_SAMPLES as WAND_MAX_SAMPLES, MIN_SAMPLES as WAND_MIN_SAMPLES, SAMPLES_TARGET as WAND_SAMPLES_TARGET};

@@ -48,7 +48,8 @@ impl ScenePanel {
             let _ = this.update(cx, |this, cx| {
                 match loaded {
                     Ok(character) => {
-                        this.mesh.set_character(std::sync::Arc::new(character));
+                        let character = std::sync::Arc::new(character);
+                        this.model.update(cx, |model, _| model.choose_character(character));
                         this.note = None;
                     }
                     Err(error) => this.note = Some(error),
@@ -241,7 +242,8 @@ impl Render for ScenePanel {
             [f64::from(c.r), f64::from(c.g), f64::from(c.b)]
         };
         let figure = scene.subject.as_ref().map(|s| &s.figure).filter(|_| self.show_mesh);
-        let (surface, mesh_drawn) = self.mesh.element(window, &view, background, figure);
+        let character = self.model.read(cx).character();
+        let (surface, mesh_drawn) = self.mesh.element(window, &view, background, character, figure);
         let palette = Palette {
             floor: theme.border.opacity(0.6),
             centre: theme.foreground.opacity(0.9),
