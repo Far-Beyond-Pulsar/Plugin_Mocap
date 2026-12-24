@@ -19,6 +19,7 @@
 //! One metric space: +Y up, the subject facing +Z with its left at +X, cameras
 //! in front looking at it.
 
+use crate::character::BodyPoints;
 use crate::keypoints::{COCO17, COCO17_EDGES};
 use crate::skeleton::Skeleton;
 use mocap_format::signal::{nlerp, normalise};
@@ -71,6 +72,25 @@ pub struct SceneFigure {
     pub names: Vec<String>,
     /// Indices of joints filled from camera keypoints rather than a body source.
     pub from_keypoints: Vec<usize>,
+}
+
+impl SceneFigure {
+    /// The body it describes, for posing a character.
+    pub fn body(&self) -> BodyPoints {
+        match self.source {
+            // One camera's keypoints are flat (no depth): the character is posed in that plane, facing the camera.
+            FigureSource::Keypoints | FigureSource::Triangulated => {
+                let mut points = [[f32::NAN; 3]; 17];
+                for (point, name) in points.iter_mut().zip(COCO17) {
+                    if let Some(i) = self.names.iter().position(|n| n == name) {
+                        *point = self.joints[i];
+                    }
+                }
+                BodyPoints::from_coco17(&points)
+            }
+            FigureSource::Skeleton => BodyPoints::from_named(&self.names, &self.joints),
+        }
+    }
 }
 
 /// One source's part in the subject.

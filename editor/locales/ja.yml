@@ -26,6 +26,10 @@ Mocap.Status.AlignNeedsTwo: 時計を合わせるには、動作中のポーズ�
 Mocap.Status.ClocksAligned: "%{reference}に時計を合わせました：%{total}件中%{clear}件が一致。残りは動きが足りないか、一致する遅延がありません"
 Mocap.Status.ClocksCleared: 時計のオフセットを消去しました
 Mocap.Status.Frames: "%{count}フレーム"
+Mocap.Task.MakeAnimation: "%{name}のアニメーションを作成"
+Mocap.Status.AnimationImporting: "%{path}からモーションをインポートしています"
+Mocap.Status.AnimationNotImported: "モーションは%{path}にあります。インポートするプラグイン（Meshes）が無効です"
+Mocap.Status.NoAnimation: "アニメーションを作成できません：%{error}"
 Mocap.Status.DamagedTruncated: 破損した状態で開きました：不良ブロック%{blocks}個、ファイルは途中で切れています
 Mocap.Status.Damaged: 破損した状態で開きました：不良ブロック%{blocks}個
 Mocap.Status.RecordingStopped: 録画を停止しました：%{error}
@@ -71,6 +75,8 @@ Mocap.Inspector.Kind: 種類
 Mocap.Inspector.Storage: 保存形式
 Mocap.Inspector.Gaps: 欠落
 Mocap.Inspector.RigValue: "%{name}（ジョイント%{joints}、チャンネル%{channels}）"
+Mocap.Inspector.MakeAnimation: "アニメーションを作成"
+Mocap.Inspector.MakeAnimationHint: "モーションをこのファイルの隣に.bvhとして保存してインポートします。スケルトンとアニメーションができ、キャラクターにリターゲットできます"
 Mocap.Inspector.Channel: チャンネル
 Mocap.Inspector.SelectChannel: タイムラインでチャンネルを選択してください
 Mocap.Inspector.GapsValue: "%{frames}フレーム中%{gaps}"

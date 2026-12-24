@@ -201,7 +201,7 @@ fn calibration_makes_the_neutral_pose_the_identity() {
     let calibration = calibrate_neutral(&rig, &neutral, 1.0);
     assert!(calibration.scale > 0.9 && calibration.scale < 1.1);
     let mut again = neutral.clone();
-    apply_calibration(&rig, &calibration, &mut again);
+    apply_calibration(&rig, &calibration, &mut again.values);
     let q = &again.values[head..head + 4];
     assert!(q[0].abs() < 1e-5 && q[1].abs() < 1e-5 && (q[3].abs() - 1.0).abs() < 1e-5, "{q:?}");
 }

@@ -24,6 +24,7 @@ use std::time::Instant;
 
 use crate::settings::MocapSettings;
 
+mod animation;
 mod flow;
 pub use flow::{CalibrationFlow, Method as CalibrationMethod, Phase as CalibrationPhase};
 
@@ -154,6 +155,11 @@ pub struct SessionModel {
     recording: Option<ActiveRecording>,
     last_tick: Instant,
     open_slot: OpenSlot,
+    animation_slot: animation::AnimationSlot,
+    /// An animation is being made of the take.
+    pub making_animation: bool,
+    /// The character the user chose over the one that ships.
+    chosen_character: Option<Arc<mocap_capture::Character>>,
     camera_slot: Arc<Mutex<Option<Result<Vec<CameraChoice>, String>>>>,
 }
 
@@ -202,6 +208,9 @@ impl SessionModel {
             recording: None,
             last_tick: Instant::now(),
             open_slot: Arc::default(),
+            animation_slot: Arc::default(),
+            making_animation: false,
+            chosen_character: None,
             camera_slot: Arc::default(),
         };
         if virtual_fs::read_file_prefix(&path, 4).is_ok_and(|head| head == mocap_format::MAGIC) {
@@ -213,6 +222,7 @@ impl SessionModel {
     /// Frames still need to be driven (a live source, a load, playback, a take being written).
     pub fn needs_frames(&self) -> bool {
         self.loading
+            || self.making_animation
             || self.cameras_loading
             || self.playing
             || self.recording.is_some()
@@ -561,7 +571,7 @@ impl SessionModel {
     }
 
     fn take_task_results(&mut self) -> bool {
-        let mut changed = false;
+        let mut changed = self.take_animation_result();
         if let Some(result) = self.open_slot.lock().take() {
             self.loading = false;
             changed = true;
@@ -606,7 +616,7 @@ impl SessionModel {
             self.processor.process(&mut view);
             self.filtered = Some(Arc::new(view.clone()));
             if let Some(calibration) = &self.calibration {
-                apply_calibration(&self.rig, calibration, &mut view);
+                apply_calibration(&self.rig, calibration, &mut view.values);
             }
             self.live = Some(Arc::new(view));
         }
@@ -845,7 +855,7 @@ impl SessionModel {
     }
 }
 
-/// The take's pose at fractional frame `frame`.
+/// The take's pose at fractional frame `frame`, with the calibration it was recorded under.
 pub fn sample_take(take: &Take, frame: f64) -> Vec<f32> {
     let mut out = vec![f32::NAN; take.columns.len()];
     for (channel, at) in take.rig.channels.iter().zip(take.rig.column_offsets()) {
@@ -860,6 +870,9 @@ pub fn sample_take(take: &Take, frame: f64) -> Vec<f32> {
                 out[c] = sample_linear(&take.columns[c], frame);
             }
         }
+    }
+    if let Some(calibration) = &take.calibration {
+        apply_calibration(&take.rig, calibration, &mut out);
     }
     out
 }

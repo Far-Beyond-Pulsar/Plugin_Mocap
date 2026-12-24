@@ -26,6 +26,10 @@ Mocap.Status.AlignNeedsTwo: 对齐时钟需要两个或更多正在运行的姿�
 Mocap.Status.ClocksAligned: 时钟已对齐到 %{reference}：%{total} 个来源中匹配了 %{clear} 个；其余移动不足或未匹配到任何延迟
 Mocap.Status.ClocksCleared: 已清除时钟偏移
 Mocap.Status.Frames: "%{count} 帧"
+Mocap.Task.MakeAnimation: "用 %{name} 制作动画"
+Mocap.Status.AnimationImporting: "正在从 %{path} 导入动作"
+Mocap.Status.AnimationNotImported: "动作已保存在 %{path}；导入它的插件（Meshes）已关闭"
+Mocap.Status.NoAnimation: "没有动画：%{error}"
 Mocap.Status.DamagedTruncated: 已打开损坏的文件：%{blocks} 个坏块，文件被截断
 Mocap.Status.Damaged: 已打开损坏的文件：%{blocks} 个坏块
 Mocap.Status.RecordingStopped: 录制已停止：%{error}
@@ -71,6 +75,8 @@ Mocap.Inspector.Kind: 类型
 Mocap.Inspector.Storage: 存储方式
 Mocap.Inspector.Gaps: 缺失
 Mocap.Inspector.RigValue: "%{name}（%{joints} 个关节，%{channels} 个通道）"
+Mocap.Inspector.MakeAnimation: "制作动画"
+Mocap.Inspector.MakeAnimationHint: "将动作以 .bvh 保存在此文件旁并导入：得到骨架和动画，可重定向到你的角色"
 Mocap.Inspector.Channel: 通道
 Mocap.Inspector.SelectChannel: 在时间轴中选择一个通道
 Mocap.Inspector.GapsValue: "%{frames} 帧中有 %{gaps} 帧"

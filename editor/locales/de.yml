@@ -26,6 +26,10 @@ Mocap.Status.AlignNeedsTwo: Zum Abgleichen der Uhren sind mindestens zwei laufen
 Mocap.Status.ClocksAligned: "Uhren auf %{reference} abgeglichen: %{clear} von %{total} Quellen zugeordnet; der Rest hat sich zu wenig bewegt oder passte zu keiner Verzögerung"
 Mocap.Status.ClocksCleared: Uhrenversatz zurückgesetzt
 Mocap.Status.Frames: "%{count} Frames"
+Mocap.Task.MakeAnimation: "Animation aus %{name} erstellen"
+Mocap.Status.AnimationImporting: "Bewegung wird aus %{path} importiert"
+Mocap.Status.AnimationNotImported: "Die Bewegung ist in %{path}; das Plugin für den Import (Meshes) ist aus"
+Mocap.Status.NoAnimation: "Keine Animation: %{error}"
 Mocap.Status.DamagedTruncated: "Mit Schäden geöffnet: %{blocks} defekte(r) Block/Blöcke, die Datei ist abgeschnitten"
 Mocap.Status.Damaged: "Mit Schäden geöffnet: %{blocks} defekte(r) Block/Blöcke"
 Mocap.Status.RecordingStopped: "Aufnahme beendet: %{error}"
@@ -71,6 +75,8 @@ Mocap.Inspector.Kind: Art
 Mocap.Inspector.Storage: Speicherung
 Mocap.Inspector.Gaps: Lücken
 Mocap.Inspector.RigValue: "%{name} (%{joints} Gelenke, %{channels} Kanäle)"
+Mocap.Inspector.MakeAnimation: "Animation erstellen"
+Mocap.Inspector.MakeAnimationHint: "Speichert die Bewegung als .bvh neben dieser Datei und importiert sie: ein Skelett und eine Animation, bereit für die Übertragung auf deine Figur"
 Mocap.Inspector.Channel: Kanal
 Mocap.Inspector.SelectChannel: In der Zeitleiste einen Kanal wählen
 Mocap.Inspector.GapsValue: "%{gaps} von %{frames} Frames"

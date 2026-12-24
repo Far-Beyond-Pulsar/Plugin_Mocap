@@ -109,15 +109,15 @@ pub fn calibrate_neutral(rig: &RigProfile, frame: &PoseFrame, reference_hips_hei
     calibration
 }
 
-/// Applies a calibration to a frame in place: rotations relative to the
+/// Applies a calibration to a frame's values in place: rotations relative to the
 /// neutral pose, positions scaled.
-pub fn apply_calibration(rig: &RigProfile, calibration: &Calibration, frame: &mut PoseFrame) {
+pub fn apply_calibration(rig: &RigProfile, calibration: &Calibration, values: &mut [f32]) {
     for (channel, at) in rig.channels.iter().zip(rig.column_offsets()) {
         // Triangulated keypoints are already metres in the subject's world: never rescaled.
         if channel.name.contains("kp3d.") {
             continue;
         }
-        let v = &mut frame.values[at..at + channel.kind.width()];
+        let v = &mut values[at..at + channel.kind.width()];
         match channel.kind {
             ChannelKind::Rotation4 => {
                 if let Some(offset) = calibration.offsets.get(&channel.name) {

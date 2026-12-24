@@ -26,6 +26,10 @@ Mocap.Status.AlignNeedsTwo: L'alignement des horloges nécessite au moins deux s
 Mocap.Status.ClocksAligned: "Horloges alignées sur %{reference} : %{clear} sources sur %{total} concordent ; les autres n'ont pas assez bougé ou ne correspondent à aucun décalage"
 Mocap.Status.ClocksCleared: Décalages d'horloge effacés
 Mocap.Status.Frames: "%{count} images"
+Mocap.Task.MakeAnimation: "Créer une animation de %{name}"
+Mocap.Status.AnimationImporting: "Importation du mouvement de %{path}"
+Mocap.Status.AnimationNotImported: "Le mouvement est dans %{path} ; le plugin qui l'importe (Meshes) est désactivé"
+Mocap.Status.NoAnimation: "Pas d'animation : %{error}"
 Mocap.Status.DamagedTruncated: "Ouvert avec des dommages : %{blocks} bloc(s) défectueux, le fichier est tronqué"
 Mocap.Status.Damaged: "Ouvert avec des dommages : %{blocks} bloc(s) défectueux"
 Mocap.Status.RecordingStopped: "Enregistrement arrêté : %{error}"
@@ -71,6 +75,8 @@ Mocap.Inspector.Kind: Type
 Mocap.Inspector.Storage: Stockage
 Mocap.Inspector.Gaps: Trous
 Mocap.Inspector.RigValue: "%{name} (%{joints} articulations, %{channels} canaux)"
+Mocap.Inspector.MakeAnimation: "Créer une animation"
+Mocap.Inspector.MakeAnimationHint: "Enregistre le mouvement en .bvh à côté de ce fichier et l'importe : un squelette et une animation, prêts à être adaptés à votre personnage"
 Mocap.Inspector.Channel: Canal
 Mocap.Inspector.SelectChannel: Sélectionnez un canal dans la chronologie
 Mocap.Inspector.GapsValue: "%{gaps} images sur %{frames}"
