@@ -209,6 +209,7 @@ impl CharacterRenderer {
                         format,
                         usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
                         view_formats: &[],
+                        texture_binding_view_dimension: None,
                     })
                     .create_view(&wgpu::TextureViewDescriptor::default())
             };
@@ -226,7 +227,7 @@ impl CharacterRenderer {
         view: &View,
         background: [f64; 3],
         pose: Option<&[[[f32; 4]; 4]]>,
-    ) -> wgpu::SubmissionIndex {
+    ) -> Option<wgpu::SubmissionIndex> {
         let (target, size) = target;
         if let Some(matrices) = pose {
             let m = view.matrix(size.0 as f32, size.1 as f32);
@@ -336,6 +337,7 @@ mod tests {
             format,
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
             view_formats: &[],
+            texture_binding_view_dimension: None,
         });
         let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
         let pose = character.pose(&BodyPoints::from_coco17(&standing())).expect("a pose");
