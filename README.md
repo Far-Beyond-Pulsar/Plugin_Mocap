@@ -127,6 +127,16 @@ Features: `camera` (webcams) and `pose` (body tracking), both on by default. ONN
 for Intel macOS or 32-bit x86 and ARM: there the editor builds without it and body tracking says it is
 not available.
 
+## From a take to an animation
+
+With a take open, **Inspector > Take > Make an animation** writes its motion as a `.bvh` beside the file and imports
+it: the project gets a skeleton and an `.animseq`, with the way over the ground in a root bone. The motion is on the
+character the scene shows (the one that ships, or the `.glb` chosen there); retarget the animation (`.ikretarget`) for
+a character with another skeleton. The `.bvh` opens in other tools as well.
+
+A walk of five to ten minutes (walking, running, starting, stopping and turning, at several speeds) is enough for a
+Pose Database, which is what motion matching plays from.
+
 ## Building and testing
 
 The crates are members of the Pulsar-Native workspace; build and test from there:
@@ -160,5 +170,4 @@ scene as a `.blend`, and `MOCAP_NO_RENDER=1` to skip rendering and only save the
 - Calibration from movement is the least exact method; board-based calibration (ChArUco or a
   checkerboard, which also gives lens intrinsics and metric scale) is planned and not built.
 - A calibration is not saved for reuse yet, and a custom layout cannot be entered camera by camera.
-- Retargeting a take onto a project skeleton and baking to `.animseq`, and a playback component for
-  games, are later phases.
+- An animation of a take has the body, not the fingers or the face, and no filter or clean-up is baked into it.

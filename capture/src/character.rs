@@ -481,6 +481,37 @@ impl Character {
         Some((0..count).map(|j| Matrix4::new_translation(&position[j]) * rotation[j].to_homogeneous() * Matrix4::new_scaling(scale)).collect())
     }
 
+    /// Where the pose `body` makes has the hips, how each joint is turned from its rest in the world, and how large the
+    /// body is beside the character at rest.
+    pub fn turns_from_rest(&self, body: &BodyPoints) -> Option<(Vector3<f64>, Vec<UnitQuaternion<f64>>, f64)> {
+        let world = self.pose_world(body)?;
+        let hips = &world[self.map[&Bone::Hips]];
+        let size = hips.fixed_view::<3, 1>(0, 0).norm();
+        let turns = world.iter().zip(&self.rest_rotation).map(|(posed, rest)| rotation_of(posed) * rest.inverse()).collect();
+        Some((Vector3::new(hips[(0, 3)], hips[(1, 3)], hips[(2, 3)]), turns, size))
+    }
+
+    /// The hips and every joint below them with its parent, depth first.
+    pub fn bones_from_hips(&self) -> Vec<(usize, Option<usize>)> {
+        let mut bones = Vec::new();
+        let mut open = vec![(self.map[&Bone::Hips], None)];
+        while let Some((bone, parent)) = open.pop() {
+            bones.push((bone, parent));
+            let below = (0..self.names.len()).rev().filter(|&j| self.parents[j] == Some(bone));
+            open.extend(below.map(|child| (child, Some(bone))));
+        }
+        bones
+    }
+
+    /// From one joint to another at rest.
+    pub fn rest_offset(&self, from: usize, to: usize) -> Vector3<f64> {
+        self.rest_position[to] - self.rest_position[from]
+    }
+
+    pub fn bone_name(&self, joint: usize) -> &str {
+        &self.names[joint]
+    }
+
     /// The world position of a bone in the pose `body` makes (for tests and for debugging).
     pub fn bone_position(&self, body: &BodyPoints, bone: Bone) -> Option<[f32; 3]> {
         let world = self.pose_world(body)?;
