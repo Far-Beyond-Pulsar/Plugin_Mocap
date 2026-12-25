@@ -88,6 +88,26 @@ struct ActiveRecording {
     path: PathBuf,
 }
 
+impl ActiveRecording {
+    /// Writes the last block and the index, and closes the file.
+    fn finalise(self) -> Result<PathBuf, String> {
+        let writer = self.recorder.finish().map_err(|e| e.to_string())?;
+        writer.finish().map_err(|e| e.to_string())?;
+        Ok(self.path)
+    }
+}
+
+/// Closing the editor mid-recording releases the session: the take is still finished.
+impl Drop for SessionModel {
+    fn drop(&mut self) {
+        let Some(recording) = self.recording.take() else { return };
+        let path = recording.path.clone();
+        if let Err(error) = recording.finalise() {
+            tracing::error!("could not finish the take {}: {error}", path.display());
+        }
+    }
+}
+
 /// The mixer for the pose sources that were running when it was built.
 struct MixState {
     mixer: Mixer,
@@ -739,14 +759,8 @@ impl SessionModel {
     /// Stops recording, finalises the file and opens it for review.
     pub fn stop_recording(&mut self) {
         let Some(recording) = self.recording.take() else { return };
-        let path = recording.path;
-        let result = recording
-            .recorder
-            .finish()
-            .map_err(|e| e.to_string())
-            .and_then(|writer| writer.finish().map_err(|e| e.to_string()));
-        match result {
-            Ok(()) => self.begin_open(path),
+        match recording.finalise() {
+            Ok(path) => self.begin_open(path),
             Err(error) => self.status = t!("Mocap.Status.CouldNotFinish", error = error).to_string(),
         }
     }
