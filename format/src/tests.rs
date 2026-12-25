@@ -17,7 +17,10 @@ fn take(frames: usize) -> Take {
         let frame: Vec<f32> = (0..columns).map(|c| (t * (c as f32 + 1.0)).sin()).collect();
         take.push_frame(&frame);
     }
-    take.markers.push(Marker { frame: 3, label: "clap".into() });
+    take.markers.push(Marker {
+        frame: 3,
+        label: "clap".into(),
+    });
     take
 }
 
@@ -60,10 +63,16 @@ fn a_take_round_trips_bit_exact() {
     assert_eq!(read.meta, original.meta);
     assert_eq!(read.markers, original.markers);
     assert_eq!(read.frame_count(), 250);
-    let lossless = original.rig.channel_index("spine.rotation").expect("channel");
+    let lossless = original
+        .rig
+        .channel_index("spine.rotation")
+        .expect("channel");
     let first = original.rig.column_offsets()[lossless];
     for c in first..first + 4 {
-        assert_eq!(read.columns[c], original.columns[c], "column {c} is lossless");
+        assert_eq!(
+            read.columns[c], original.columns[c],
+            "column {c} is lossless"
+        );
     }
 }
 
@@ -71,7 +80,10 @@ fn a_take_round_trips_bit_exact() {
 fn quantised_channels_stay_within_their_tolerance() {
     let original = take(200);
     let (read, _) = read_take(&write_take(&original, 50).expect("write")).expect("read");
-    let shape = original.rig.channel_index("blend.jawOpen").expect("channel");
+    let shape = original
+        .rig
+        .channel_index("blend.jawOpen")
+        .expect("channel");
     let c = original.rig.column_offsets()[shape];
     let range = 2.0; // sin spans [-1, 1]
     for (a, b) in original.columns[c].iter().zip(&read.columns[c]) {
@@ -129,9 +141,18 @@ fn a_flipped_byte_loses_one_block_not_the_take() {
 fn a_newer_major_version_is_refused() {
     let mut bytes = write_take(&take(4), 4).expect("write");
     bytes[4] = 9;
-    assert!(matches!(TakeFile::open(&bytes), Err(FormatError::UnsupportedVersion { .. })));
-    assert!(matches!(TakeFile::open(b"nope"), Err(FormatError::Truncated(_))));
-    assert!(matches!(TakeFile::open(b"RIFFxxxxxxxx"), Err(FormatError::BadMagic)));
+    assert!(matches!(
+        TakeFile::open(&bytes),
+        Err(FormatError::UnsupportedVersion { .. })
+    ));
+    assert!(matches!(
+        TakeFile::open(b"nope"),
+        Err(FormatError::Truncated(_))
+    ));
+    assert!(matches!(
+        TakeFile::open(b"RIFFxxxxxxxx"),
+        Err(FormatError::BadMagic)
+    ));
 }
 
 #[test]
@@ -139,12 +160,20 @@ fn the_writer_streams_and_rejects_a_wrong_width() {
     let rig = rig();
     let meta = TakeMeta::new("s", 30, 1);
     let mut writer = TakeWriter::new(Vec::new(), &meta, &rig, 4).expect("writer");
-    assert!(matches!(writer.push_frame(&[0.0]), Err(FormatError::FrameWidth { .. })));
+    assert!(matches!(
+        writer.push_frame(&[0.0]),
+        Err(FormatError::FrameWidth { .. })
+    ));
     let frame = vec![0.5; rig.columns()];
     for _ in 0..10 {
         writer.push_frame(&frame).expect("frame");
     }
-    writer.add_marker(&Marker { frame: 2, label: "m".into() }).expect("marker");
+    writer
+        .add_marker(&Marker {
+            frame: 2,
+            label: "m".into(),
+        })
+        .expect("marker");
     assert_eq!(writer.frames(), 10);
     let bytes = writer.finish().expect("finish");
     let (read, report) = read_take(&bytes).expect("read");
@@ -191,7 +220,17 @@ fn quaternion_filter_stays_unit_and_on_one_hemisphere() {
 
 #[test]
 fn gaps_fill_only_when_short_and_bounded() {
-    let mut col = [0.0, f32::NAN, f32::NAN, 3.0, f32::NAN, f32::NAN, f32::NAN, 7.0, f32::NAN];
+    let mut col = [
+        0.0,
+        f32::NAN,
+        f32::NAN,
+        3.0,
+        f32::NAN,
+        f32::NAN,
+        f32::NAN,
+        7.0,
+        f32::NAN,
+    ];
     let filled = fill_gaps(&mut col, 2);
     assert_eq!(filled, 2);
     assert_eq!(&col[..4], &[0.0, 1.0, 2.0, 3.0]);

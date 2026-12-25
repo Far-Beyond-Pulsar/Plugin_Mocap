@@ -39,13 +39,30 @@ const PHALANGES: [&str; 3] = ["Proximal", "Intermediate", "Distal"];
 
 /// The VRM blendshape presets VMC streams.
 pub const VRM_BLENDSHAPES: &[&str] = &[
-    "Neutral", "A", "I", "U", "E", "O", "Blink", "Blink_L", "Blink_R", "Joy", "Angry", "Sorrow",
-    "Fun", "LookUp", "LookDown", "LookLeft", "LookRight",
+    "Neutral",
+    "A",
+    "I",
+    "U",
+    "E",
+    "O",
+    "Blink",
+    "Blink_L",
+    "Blink_R",
+    "Joy",
+    "Angry",
+    "Sorrow",
+    "Fun",
+    "LookUp",
+    "LookDown",
+    "LookLeft",
+    "LookRight",
 ];
 
 fn bone_list() -> Vec<(String, Option<String>)> {
-    let mut bones: Vec<(String, Option<String>)> =
-        VRM_BONES.iter().map(|(n, p)| ((*n).to_owned(), p.map(str::to_owned))).collect();
+    let mut bones: Vec<(String, Option<String>)> = VRM_BONES
+        .iter()
+        .map(|(n, p)| ((*n).to_owned(), p.map(str::to_owned)))
+        .collect();
     for side in ["Left", "Right"] {
         for finger in FINGERS {
             let mut parent = format!("{side}Hand");
@@ -64,8 +81,11 @@ fn bone_list() -> Vec<(String, Option<String>)> {
 /// blendshapes.
 pub fn vrm_humanoid() -> RigProfile {
     let bones = bone_list();
-    let index: HashMap<&str, u16> =
-        bones.iter().enumerate().map(|(i, (n, _))| (n.as_str(), i as u16)).collect();
+    let index: HashMap<&str, u16> = bones
+        .iter()
+        .enumerate()
+        .map(|(i, (n, _))| (n.as_str(), i as u16))
+        .collect();
     let joints: Vec<(&str, Option<u16>)> = bones
         .iter()
         .map(|(n, p)| (n.as_str(), p.as_deref().and_then(|p| index.get(p).copied())))
@@ -92,7 +112,12 @@ impl RigIndex {
     /// Indexes `rig`.
     pub fn new(rig: &RigProfile) -> Self {
         let offsets = rig.column_offsets();
-        let columns = rig.channels.iter().zip(&offsets).map(|(c, at)| (c.name.clone(), *at)).collect();
+        let columns = rig
+            .channels
+            .iter()
+            .zip(&offsets)
+            .map(|(c, at)| (c.name.clone(), *at))
+            .collect();
         let rotations = rig
             .channels
             .iter()
@@ -100,7 +125,11 @@ impl RigIndex {
             .filter(|(c, _)| c.kind == ChannelKind::Rotation4)
             .map(|(_, at)| *at)
             .collect();
-        Self { columns, rotations, width: rig.columns() }
+        Self {
+            columns,
+            rotations,
+            width: rig.columns(),
+        }
     }
 
     /// First column of every rotation channel.

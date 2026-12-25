@@ -25,9 +25,11 @@ const MAX_BYTES: usize = 32 << 20;
 fn main() {
     println!("cargo:rerun-if-changed=build.rs");
     println!("cargo:rerun-if-env-changed=PULSAR_MOCAP_POSE_MODEL_FILE");
-    let out = PathBuf::from(std::env::var_os("OUT_DIR").expect("cargo sets OUT_DIR")).join("pose_model.onnx");
+    let out = PathBuf::from(std::env::var_os("OUT_DIR").expect("cargo sets OUT_DIR"))
+        .join("pose_model.onnx");
     println!("cargo:rustc-check-cfg=cfg(onnx_runtime)");
-    let onnx_runtime = std::env::var_os("CARGO_FEATURE_POSE").is_some() && target_has_onnx_runtime();
+    let onnx_runtime =
+        std::env::var_os("CARGO_FEATURE_POSE").is_some() && target_has_onnx_runtime();
     if onnx_runtime {
         println!("cargo:rustc-cfg=onnx_runtime");
     }
@@ -59,20 +61,29 @@ fn obtain() -> Option<Vec<u8>> {
     }
     let bytes = download(&cache)?;
     verified(&bytes).then_some(bytes).or_else(|| {
-        println!("cargo:warning=the downloaded pose model failed its SHA-256 check; none is embedded");
+        println!(
+            "cargo:warning=the downloaded pose model failed its SHA-256 check; none is embedded"
+        );
         None
     })
 }
 
 fn verified(bytes: &[u8]) -> bool {
-    let hex: String = Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect();
+    let hex: String = Sha256::digest(bytes)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
     bytes.len() < MAX_BYTES && hex == SHA256
 }
 
 fn cache_dir() -> PathBuf {
     let home = std::env::var_os("CARGO_HOME")
         .map(PathBuf::from)
-        .or_else(|| std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME")).map(|h| Path::new(&h).join(".cargo")))
+        .or_else(|| {
+            std::env::var_os("USERPROFILE")
+                .or_else(|| std::env::var_os("HOME"))
+                .map(|h| Path::new(&h).join(".cargo"))
+        })
         .unwrap_or_else(std::env::temp_dir);
     home.join("pulsar-mocap-models")
 }
@@ -81,7 +92,15 @@ fn download(cache: &Path) -> Option<Vec<u8>> {
     let _ = std::fs::create_dir_all(cache.parent()?);
     let partial = cache.with_extension("part");
     let status = Command::new("curl")
-        .args(["--location", "--fail", "--silent", "--show-error", "--max-time", "300", "--max-filesize"])
+        .args([
+            "--location",
+            "--fail",
+            "--silent",
+            "--show-error",
+            "--max-time",
+            "300",
+            "--max-filesize",
+        ])
         .arg(MAX_BYTES.to_string())
         .arg("--output")
         .arg(&partial)

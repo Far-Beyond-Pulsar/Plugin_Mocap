@@ -60,13 +60,30 @@ pub fn model_for(p: &Placement) -> CameraModel {
     let x = x.normalize();
     let y = z.cross(&x);
     let rotation = Matrix3::from_rows(&[x.transpose(), y.transpose(), z.transpose()]);
-    let focal_px = f64::from(p.width) * 0.5 / (p.hfov_deg.clamp(20.0, 150.0).to_radians() * 0.5).tan();
-    CameraModel { id: p.id.clone(), width: p.width, height: p.height, focal_px, rotation, translation: -(rotation * position), k1: 0.0, k2: 0.0 }
+    let focal_px =
+        f64::from(p.width) * 0.5 / (p.hfov_deg.clamp(20.0, 150.0).to_radians() * 0.5).tan();
+    CameraModel {
+        id: p.id.clone(),
+        width: p.width,
+        height: p.height,
+        focal_px,
+        rotation,
+        translation: -(rotation * position),
+        k1: 0.0,
+        k2: 0.0,
+    }
 }
 
 /// Places `count` cameras on `arrangement` at `distance` metres from the subject and `height`
 /// metres above the floor, all aimed at the subject's middle (`aim` metres up).
-pub fn arrange(arrangement: Arrangement, cameras: &[(String, u32, u32)], distance: f64, height: f64, aim: f64, hfov_deg: f64) -> Vec<Placement> {
+pub fn arrange(
+    arrangement: Arrangement,
+    cameras: &[(String, u32, u32)],
+    distance: f64,
+    height: f64,
+    aim: f64,
+    hfov_deg: f64,
+) -> Vec<Placement> {
     let n = cameras.len().max(1) as f64;
     cameras
         .iter()
@@ -80,7 +97,11 @@ pub fn arrange(arrangement: Arrangement, cameras: &[(String, u32, u32)], distanc
                 }
                 Arrangement::Arc => {
                     // From -60 to +60 degrees about straight ahead (+Z).
-                    let a = if cameras.len() == 1 { 0.0 } else { (-60.0 + 120.0 * k / (n - 1.0)).to_radians() };
+                    let a = if cameras.len() == 1 {
+                        0.0
+                    } else {
+                        (-60.0 + 120.0 * k / (n - 1.0)).to_radians()
+                    };
                     [distance * a.sin(), height, distance * a.cos()]
                 }
                 Arrangement::Line => {
@@ -88,7 +109,14 @@ pub fn arrange(arrangement: Arrangement, cameras: &[(String, u32, u32)], distanc
                     [(k - (n - 1.0) * 0.5) * spacing, height, distance]
                 }
             };
-            Placement { id: id.clone(), width: *width, height: *height_px, position, target: [0.0, aim, 0.0], hfov_deg }
+            Placement {
+                id: id.clone(),
+                width: *width,
+                height: *height_px,
+                position,
+                target: [0.0, aim, 0.0],
+                hfov_deg,
+            }
         })
         .collect()
 }
@@ -108,13 +136,19 @@ pub fn rig_from_placements(placements: &[Placement]) -> Option<CameraRig> {
         parallax_deg: 0.0,
         notes: vec!["Camera positions were entered, not measured: they are only as accurate as the measuring"],
     };
-    Some(CameraRig { parallax_deg: median_parallax(&rig.cameras), ..rig })
+    Some(CameraRig {
+        parallax_deg: median_parallax(&rig.cameras),
+        ..rig
+    })
 }
 
 /// The median angle between two cameras' lines of sight to the subject's middle.
 fn median_parallax(cameras: &[CameraModel]) -> f64 {
     let middle = Vector3::new(0.0, 1.0, 0.0);
-    let rays: Vec<Vector3<f64>> = cameras.iter().map(|c| (middle - Vector3::from_row_slice(&c.position())).normalize()).collect();
+    let rays: Vec<Vector3<f64>> = cameras
+        .iter()
+        .map(|c| (middle - Vector3::from_row_slice(&c.position())).normalize())
+        .collect();
     let mut angles = Vec::new();
     for i in 0..rays.len() {
         for j in i + 1..rays.len() {

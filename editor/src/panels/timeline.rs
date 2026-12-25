@@ -1,13 +1,13 @@
 //! The timeline: a virtualized list of channel lanes with decimated curves,
 //! a ruler with markers, a scrubbable playhead, zoom and pan.
 
-use rust_i18n::t;
 use crate::curves::{curve_polylines, tick_step, value_range, CurveSpec};
 use crate::model::SessionModel;
 use crate::paint::{pt, stroke_polyline};
 use gpui::prelude::*;
 use gpui::*;
 use mocap_format::{ChannelKind, Take};
+use rust_i18n::t;
 use std::cell::Cell;
 use std::ops::Range;
 use std::rc::Rc;
@@ -15,7 +15,9 @@ use std::sync::Arc;
 use ui::button::{Button, ButtonVariants as _};
 use ui::dock::{Panel, PanelEvent};
 use ui::PixelsExt as _;
-use ui::{h_flex, v_flex, v_virtual_list, ActiveTheme, IconName, Sizable as _, VirtualListScrollHandle};
+use ui::{
+    h_flex, v_flex, v_virtual_list, ActiveTheme, IconName, Sizable as _, VirtualListScrollHandle,
+};
 
 const LABEL_WIDTH: f32 = 210.0;
 const ROW_HEIGHT: f32 = 28.0;
@@ -37,7 +39,9 @@ impl TakeCache {
             .iter()
             .zip(offsets)
             .map(|(channel, at)| {
-                let columns: Vec<&[f32]> = (at..at + channel.kind.width()).map(|c| take.columns[c].as_slice()).collect();
+                let columns: Vec<&[f32]> = (at..at + channel.kind.width())
+                    .map(|c| take.columns[c].as_slice())
+                    .collect();
                 let fixed = match channel.kind {
                     ChannelKind::Rotation4 => Some((-1.0, 1.0)),
                     ChannelKind::Confidence => Some((0.0, 1.0)),
@@ -75,15 +79,27 @@ fn paint_lane(bounds: Bounds<Pixels>, lane: &Lane, window: &mut Window) {
         hi: lane.range.1,
     };
     for k in 0..channel.kind.width() {
-        let color = lane.colors[if channel.kind.width() == 1 { 4 } else { k.min(3) }];
+        let color = lane.colors[if channel.kind.width() == 1 {
+            4
+        } else {
+            k.min(3)
+        }];
         for line in curve_polylines(&lane.take.columns[at + k], &spec) {
-            let points: Vec<_> = line.iter().map(|p| pt(ox + p[0], oy + 2.0 + p[1])).collect();
+            let points: Vec<_> = line
+                .iter()
+                .map(|p| pt(ox + p[0], oy + 2.0 + p[1]))
+                .collect();
             stroke_polyline(window, &points, 1.2, color);
         }
     }
     let x = ((lane.playhead - lane.first_frame) / lane.frames_per_px) as f32;
     if (0.0..=width).contains(&x) {
-        stroke_polyline(window, &[pt(ox + x, oy), pt(ox + x, oy + height)], 1.0, lane.colors[3].opacity(0.9));
+        stroke_polyline(
+            window,
+            &[pt(ox + x, oy), pt(ox + x, oy + height)],
+            1.0,
+            lane.colors[3].opacity(0.9),
+        );
     }
 }
 
@@ -120,7 +136,9 @@ impl TimelinePanel {
 
     /// Frames of the loaded take.
     fn frames(&self) -> f64 {
-        self.cache.as_ref().map_or(0.0, |c| c.take.frame_count() as f64)
+        self.cache
+            .as_ref()
+            .map_or(0.0, |c| c.take.frame_count() as f64)
     }
 
     fn fit(&mut self) {
@@ -130,7 +148,8 @@ impl TimelinePanel {
 
     fn zoom_around(&mut self, factor: f64, anchor_x: f32) {
         let anchor_frame = self.first_frame + f64::from(anchor_x) * self.frames_per_px;
-        self.frames_per_px = (self.frames_per_px * factor).clamp(MIN_FRAMES_PER_PX, (self.frames().max(1.0)) / 8.0);
+        self.frames_per_px =
+            (self.frames_per_px * factor).clamp(MIN_FRAMES_PER_PX, (self.frames().max(1.0)) / 8.0);
         self.first_frame = (anchor_frame - f64::from(anchor_x) * self.frames_per_px).max(0.0);
     }
 
@@ -174,7 +193,11 @@ impl TimelinePanel {
             .border_color(theme.border)
             .child(
                 Button::new("timeline-play")
-                    .icon(if playing { IconName::Pause } else { IconName::Play })
+                    .icon(if playing {
+                        IconName::Pause
+                    } else {
+                        IconName::Play
+                    })
                     .ghost()
                     .small()
                     .on_click(cx.listener(|this, _, _, cx| {
@@ -184,25 +207,55 @@ impl TimelinePanel {
                         });
                     })),
             )
-            .child(div().w(px(190.)).flex_shrink_0().whitespace_nowrap().overflow_hidden().text_xs().child(t!("Mocap.Timeline.Position", frame = format!("{:>6}", frame as u64), total = format!("{total:<6}"), seconds = format!("{seconds:>7.2}")).to_string()))
             .child(
-                Button::new("timeline-zoom-out").label("-").ghost().small().on_click(cx.listener(|this, _, _, cx| {
-                    let w = this.lane_width() / 2.0;
-                    this.zoom_around(1.5, w);
-                    cx.notify();
-                })),
+                div()
+                    .w(px(190.))
+                    .flex_shrink_0()
+                    .whitespace_nowrap()
+                    .overflow_hidden()
+                    .text_xs()
+                    .child(
+                        t!(
+                            "Mocap.Timeline.Position",
+                            frame = format!("{:>6}", frame as u64),
+                            total = format!("{total:<6}"),
+                            seconds = format!("{seconds:>7.2}")
+                        )
+                        .to_string(),
+                    ),
             )
             .child(
-                Button::new("timeline-zoom-in").label("+").ghost().small().on_click(cx.listener(|this, _, _, cx| {
-                    let w = this.lane_width() / 2.0;
-                    this.zoom_around(1.0 / 1.5, w);
-                    cx.notify();
-                })),
+                Button::new("timeline-zoom-out")
+                    .label("-")
+                    .ghost()
+                    .small()
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        let w = this.lane_width() / 2.0;
+                        this.zoom_around(1.5, w);
+                        cx.notify();
+                    })),
             )
-            .child(Button::new("timeline-fit").label(t!("Mocap.Timeline.Fit").to_string()).ghost().small().on_click(cx.listener(|this, _, _, cx| {
-                this.fit();
-                cx.notify();
-            })))
+            .child(
+                Button::new("timeline-zoom-in")
+                    .label("+")
+                    .ghost()
+                    .small()
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        let w = this.lane_width() / 2.0;
+                        this.zoom_around(1.0 / 1.5, w);
+                        cx.notify();
+                    })),
+            )
+            .child(
+                Button::new("timeline-fit")
+                    .label(t!("Mocap.Timeline.Fit").to_string())
+                    .ghost()
+                    .small()
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.fit();
+                        cx.notify();
+                    })),
+            )
     }
 
     fn ruler(&self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -222,7 +275,13 @@ impl TimelinePanel {
         let markers: Vec<f32> = self
             .cache
             .as_ref()
-            .map(|c| c.take.markers.iter().map(|m| ((m.frame as f64 - first) / fpp) as f32).collect())
+            .map(|c| {
+                c.take
+                    .markers
+                    .iter()
+                    .map(|m| ((m.frame as f64 - first) / fpp) as f32)
+                    .collect()
+            })
             .unwrap_or_default();
         let (tick_color, marker_color, head_color) = (theme.border, theme.warning, theme.danger);
         let playhead = ((self.model.read(cx).playhead - first) / fpp) as f32;
@@ -232,7 +291,15 @@ impl TimelinePanel {
             .w_full()
             .border_b_1()
             .border_color(theme.border)
-            .child(div().w(px(LABEL_WIDTH)).h_full().px_2().text_xs().text_color(theme.muted_foreground).child(t!("Mocap.Timeline.Channels").to_string()))
+            .child(
+                div()
+                    .w(px(LABEL_WIDTH))
+                    .h_full()
+                    .px_2()
+                    .text_xs()
+                    .text_color(theme.muted_foreground)
+                    .child(t!("Mocap.Timeline.Channels").to_string()),
+            )
             .child(
                 div()
                     .relative()
@@ -252,14 +319,33 @@ impl TimelinePanel {
                                 bounds
                             },
                             move |_, bounds, window, _| {
-                                let (ox, oy, h) = (bounds.origin.x.as_f32(), bounds.origin.y.as_f32(), bounds.size.height.as_f32());
+                                let (ox, oy, h) = (
+                                    bounds.origin.x.as_f32(),
+                                    bounds.origin.y.as_f32(),
+                                    bounds.size.height.as_f32(),
+                                );
                                 for x in &paint_ticks {
-                                    stroke_polyline(window, &[pt(ox + x, oy + h * 0.55), pt(ox + x, oy + h)], 1.0, tick_color);
+                                    stroke_polyline(
+                                        window,
+                                        &[pt(ox + x, oy + h * 0.55), pt(ox + x, oy + h)],
+                                        1.0,
+                                        tick_color,
+                                    );
                                 }
                                 for x in &markers {
-                                    stroke_polyline(window, &[pt(ox + x, oy), pt(ox + x, oy + h)], 2.0, marker_color);
+                                    stroke_polyline(
+                                        window,
+                                        &[pt(ox + x, oy), pt(ox + x, oy + h)],
+                                        2.0,
+                                        marker_color,
+                                    );
                                 }
-                                stroke_polyline(window, &[pt(ox + playhead, oy), pt(ox + playhead, oy + h)], 2.0, head_color);
+                                stroke_polyline(
+                                    window,
+                                    &[pt(ox + playhead, oy), pt(ox + playhead, oy + h)],
+                                    2.0,
+                                    head_color,
+                                );
                             },
                         )
                         .size_full(),
@@ -277,11 +363,19 @@ impl TimelinePanel {
     }
 
     fn rows(&mut self, range: Range<usize>, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let Some(cache) = &self.cache else { return Vec::new() };
+        let Some(cache) = &self.cache else {
+            return Vec::new();
+        };
         let theme = cx.theme().clone();
         let selected = self.model.read(cx).selected_channel;
         let playhead = self.model.read(cx).playhead;
-        let colors = [theme.danger, theme.success, theme.info, theme.foreground.opacity(0.6), theme.accent];
+        let colors = [
+            theme.danger,
+            theme.success,
+            theme.info,
+            theme.foreground.opacity(0.6),
+            theme.accent,
+        ];
         range
             .filter(|c| *c < cache.take.rig.channels.len())
             .map(|channel| {
@@ -300,7 +394,9 @@ impl TimelinePanel {
                     .h(px(ROW_HEIGHT))
                     .border_b_1()
                     .border_color(theme.border.opacity(0.4))
-                    .when(selected == Some(channel), |row| row.bg(theme.accent.opacity(0.14)))
+                    .when(selected == Some(channel), |row| {
+                        row.bg(theme.accent.opacity(0.14))
+                    })
                     .child(
                         div()
                             .w(px(LABEL_WIDTH))
@@ -321,7 +417,14 @@ impl TimelinePanel {
                             )
                             .child(name),
                     )
-                    .child(canvas(|bounds, _, _| bounds, move |_, bounds, window, _| paint_lane(bounds, &lane, window)).flex_1().h_full())
+                    .child(
+                        canvas(
+                            |bounds, _, _| bounds,
+                            move |_, bounds, window, _| paint_lane(bounds, &lane, window),
+                        )
+                        .flex_1()
+                        .h_full(),
+                    )
                     .into_any_element()
             })
             .collect()
@@ -342,11 +445,17 @@ impl Panel for TimelinePanel {
     }
 
     fn title(&self, _window: &Window, _cx: &App) -> AnyElement {
-        div().text_sm().child(t!("Mocap.Panel.Timeline").to_string()).into_any_element()
+        div()
+            .text_sm()
+            .child(t!("Mocap.Panel.Timeline").to_string())
+            .into_any_element()
     }
 
     fn dump(&self, _cx: &App) -> ui::dock::PanelState {
-        ui::dock::PanelState { panel_name: self.panel_name().to_string(), ..Default::default() }
+        ui::dock::PanelState {
+            panel_name: self.panel_name().to_string(),
+            ..Default::default()
+        }
     }
 
     fn inner_padding(&self, _cx: &App) -> bool {
@@ -372,17 +481,32 @@ impl Render for TimelinePanel {
                 .text_center()
                 .text_xs()
                 .text_color(theme.muted_foreground)
-                .child(if loading { t!("Mocap.Timeline.Loading").to_string() } else { t!("Mocap.Timeline.NoTake").to_string() })
+                .child(if loading {
+                    t!("Mocap.Timeline.Loading").to_string()
+                } else {
+                    t!("Mocap.Timeline.NoTake").to_string()
+                })
                 .child(t!("Mocap.Timeline.Help").to_string())
-                .child(Button::new("timeline-open-take").icon(IconName::FolderOpen).label(t!("Mocap.Source.OpenTake").to_string()).small().on_click(cx.listener(|this, _, _, cx| super::pick_take(&this.model, cx))))
+                .child(
+                    Button::new("timeline-open-take")
+                        .icon(IconName::FolderOpen)
+                        .label(t!("Mocap.Source.OpenTake").to_string())
+                        .small()
+                        .on_click(cx.listener(|this, _, _, cx| super::pick_take(&this.model, cx))),
+                )
                 .into_any_element()
         } else {
             div()
                 .flex_1()
                 .min_h_0()
                 .child(
-                    v_virtual_list(view, "mocap-timeline-rows", item_sizes, |this, range, _window, cx| this.rows(range, cx))
-                        .track_scroll(&self.scroll),
+                    v_virtual_list(
+                        view,
+                        "mocap-timeline-rows",
+                        item_sizes,
+                        |this, range, _window, cx| this.rows(range, cx),
+                    )
+                    .track_scroll(&self.scroll),
                 )
                 .into_any_element()
         };
@@ -396,7 +520,10 @@ impl Render for TimelinePanel {
                     this.scrubbing = false;
                 }
             }))
-            .on_mouse_up(MouseButton::Left, cx.listener(|this, _: &MouseUpEvent, _, _| this.scrubbing = false))
+            .on_mouse_up(
+                MouseButton::Left,
+                cx.listener(|this, _: &MouseUpEvent, _, _| this.scrubbing = false),
+            )
             .on_scroll_wheel(cx.listener(|this, event: &ScrollWheelEvent, _, cx| {
                 let (dx, dy) = match event.delta {
                     ScrollDelta::Pixels(p) => (p.x.as_f32(), p.y.as_f32()),
@@ -407,7 +534,8 @@ impl Render for TimelinePanel {
                     this.zoom_around((1.0 - f64::from(dy) * 0.003).clamp(0.5, 2.0), anchor);
                     cx.notify();
                 } else if dx.abs() > dy.abs() {
-                    this.first_frame = (this.first_frame - f64::from(dx) * this.frames_per_px).clamp(0.0, this.frames());
+                    this.first_frame = (this.first_frame - f64::from(dx) * this.frames_per_px)
+                        .clamp(0.0, this.frames());
                     cx.notify();
                 }
             }))

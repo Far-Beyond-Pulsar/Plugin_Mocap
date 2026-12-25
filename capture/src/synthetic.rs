@@ -34,14 +34,39 @@ pub fn synthetic_pose(index: &RigIndex, frame: u64, fps: f32) -> Vec<f32> {
         }
     };
     set("Root.position", &[0.0, 0.0, 0.0]);
-    set("Hips.position", &[(t * TAU * 0.5).sin() * 0.03, 0.95 + (t * TAU).sin().abs() * 0.02, 0.0]);
-    set("Hips.rotation", &axis_angle([0.0, 1.0, 0.0], (t * TAU * 0.5).sin() * 0.15));
+    set(
+        "Hips.position",
+        &[
+            (t * TAU * 0.5).sin() * 0.03,
+            0.95 + (t * TAU).sin().abs() * 0.02,
+            0.0,
+        ],
+    );
+    set(
+        "Hips.rotation",
+        &axis_angle([0.0, 1.0, 0.0], (t * TAU * 0.5).sin() * 0.15),
+    );
     let swing = (t * TAU).sin();
-    set("LeftUpperArm.rotation", &axis_angle([1.0, 0.0, 0.0], swing * 0.6));
-    set("RightUpperArm.rotation", &axis_angle([1.0, 0.0, 0.0], -swing * 0.6));
-    set("LeftUpperLeg.rotation", &axis_angle([1.0, 0.0, 0.0], -swing * 0.5));
-    set("RightUpperLeg.rotation", &axis_angle([1.0, 0.0, 0.0], swing * 0.5));
-    set("Head.rotation", &axis_angle([1.0, 0.0, 0.0], (t * TAU * 0.5).sin() * 0.2));
+    set(
+        "LeftUpperArm.rotation",
+        &axis_angle([1.0, 0.0, 0.0], swing * 0.6),
+    );
+    set(
+        "RightUpperArm.rotation",
+        &axis_angle([1.0, 0.0, 0.0], -swing * 0.6),
+    );
+    set(
+        "LeftUpperLeg.rotation",
+        &axis_angle([1.0, 0.0, 0.0], -swing * 0.5),
+    );
+    set(
+        "RightUpperLeg.rotation",
+        &axis_angle([1.0, 0.0, 0.0], swing * 0.5),
+    );
+    set(
+        "Head.rotation",
+        &axis_angle([1.0, 0.0, 0.0], (t * TAU * 0.5).sin() * 0.2),
+    );
     let blink = if (t % 2.0) < 0.12 { 1.0 } else { 0.0 };
     set("blend.Blink", &[blink]);
     values
@@ -58,7 +83,12 @@ pub struct SyntheticSource {
 impl SyntheticSource {
     /// Figure number `index` (1-based): several can run side by side.
     pub fn numbered(fps: f32, index: u32) -> Self {
-        Self { fps: fps.clamp(1.0, 1000.0), index, shared: SourceShared::new(), handle: None }
+        Self {
+            fps: fps.clamp(1.0, 1000.0),
+            index,
+            shared: SourceShared::new(),
+            handle: None,
+        }
     }
 
     /// A synthetic figure streaming at `fps`.
@@ -70,7 +100,11 @@ impl SyntheticSource {
 impl CaptureSource for SyntheticSource {
     fn descriptor(&self) -> SourceDescriptor {
         SourceDescriptor {
-            id: if self.index <= 1 { "synthetic".to_owned() } else { format!("synthetic:{}", self.index) },
+            id: if self.index <= 1 {
+                "synthetic".to_owned()
+            } else {
+                format!("synthetic:{}", self.index)
+            },
             kind: SourceKind::Synthetic,
             label: format!("Synthetic figure {} ({} Hz)", self.index, self.fps),
             rig: Some(vrm_humanoid()),
@@ -84,29 +118,33 @@ impl CaptureSource for SyntheticSource {
         }
         let (fps, shared) = (self.fps, Arc::clone(&self.shared));
         self.shared.set_state(SourceState::Starting);
-        self.handle = Some(spawn_capture_loop("Synthetic source", "synthetic", move |ctx| {
-            let index = RigIndex::new(&vrm_humanoid());
-            let begun = Instant::now();
-            let mut frame = 0u64;
-            shared.set_state(SourceState::Live);
-            while !ctx.is_cancelled() {
-                ctx.heartbeat();
-                let due = begun + Duration::from_secs_f64(frame as f64 / f64::from(fps));
-                let now = Instant::now();
-                if now < due {
-                    std::thread::sleep((due - now).min(Duration::from_millis(5)));
-                    continue;
+        self.handle = Some(spawn_capture_loop(
+            "Synthetic source",
+            "synthetic",
+            move |ctx| {
+                let index = RigIndex::new(&vrm_humanoid());
+                let begun = Instant::now();
+                let mut frame = 0u64;
+                shared.set_state(SourceState::Live);
+                while !ctx.is_cancelled() {
+                    ctx.heartbeat();
+                    let due = begun + Duration::from_secs_f64(frame as f64 / f64::from(fps));
+                    let now = Instant::now();
+                    if now < due {
+                        std::thread::sleep((due - now).min(Duration::from_millis(5)));
+                        continue;
+                    }
+                    sink.poses.push(PoseFrame {
+                        sequence: frame,
+                        time_s: sink.clock.now_s(),
+                        values: synthetic_pose(&index, frame, fps),
+                    });
+                    shared.frame_delivered();
+                    frame += 1;
                 }
-                sink.poses.push(PoseFrame {
-                    sequence: frame,
-                    time_s: sink.clock.now_s(),
-                    values: synthetic_pose(&index, frame, fps),
-                });
-                shared.frame_delivered();
-                frame += 1;
-            }
-            shared.set_state(SourceState::Idle);
-        })?);
+                shared.set_state(SourceState::Idle);
+            },
+        )?);
         Ok(())
     }
 

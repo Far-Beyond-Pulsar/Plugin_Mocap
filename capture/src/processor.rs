@@ -17,7 +17,11 @@ pub struct FilterSettings {
 
 impl Default for FilterSettings {
     fn default() -> Self {
-        Self { enabled: true, min_cutoff: 1.5, beta: 0.4 }
+        Self {
+            enabled: true,
+            min_cutoff: 1.5,
+            beta: 0.4,
+        }
     }
 }
 
@@ -44,14 +48,20 @@ impl Processor {
             .filter(|(c, _)| c.kind != ChannelKind::Confidence)
             .map(|(c, at)| (at, Self::filter_for(c.kind, settings)))
             .collect();
-        Self { settings, filters, last_time: None }
+        Self {
+            settings,
+            filters,
+            last_time: None,
+        }
     }
 
     fn filter_for(kind: ChannelKind, s: FilterSettings) -> ChannelFilter {
         let one = || OneEuro::new(s.min_cutoff, s.beta);
         match kind {
             ChannelKind::Position3 => ChannelFilter::Position([one(), one(), one()]),
-            ChannelKind::Rotation4 => ChannelFilter::Rotation(QuatFilter::new(s.min_cutoff, s.beta)),
+            ChannelKind::Rotation4 => {
+                ChannelFilter::Rotation(QuatFilter::new(s.min_cutoff, s.beta))
+            }
             ChannelKind::Scalar | ChannelKind::Confidence => ChannelFilter::Scalar(one()),
         }
     }
@@ -68,7 +78,9 @@ impl Processor {
 
     /// Filters `frame` in place (a no-op when disabled).
     pub fn process(&mut self, frame: &mut PoseFrame) {
-        let dt = self.last_time.map_or(1.0 / 60.0, |t| (frame.time_s - t).clamp(1e-3, 0.25)) as f32;
+        let dt = self
+            .last_time
+            .map_or(1.0 / 60.0, |t| (frame.time_s - t).clamp(1e-3, 0.25)) as f32;
         self.last_time = Some(frame.time_s);
         if !self.settings.enabled {
             return;
@@ -94,16 +106,31 @@ impl Processor {
 /// Captures the performer's neutral pose from one frame: each rotation
 /// channel's inverse, so later poses read relative to it, and the height scale
 /// from the hips' position against `reference_hips_height`.
-pub fn calibrate_neutral(rig: &RigProfile, frame: &PoseFrame, reference_hips_height: f32) -> Calibration {
-    let mut calibration = Calibration { scale: 1.0, ..Calibration::default() };
+pub fn calibrate_neutral(
+    rig: &RigProfile,
+    frame: &PoseFrame,
+    reference_hips_height: f32,
+) -> Calibration {
+    let mut calibration = Calibration {
+        scale: 1.0,
+        ..Calibration::default()
+    };
     for (channel, at) in rig.channels.iter().zip(rig.column_offsets()) {
         let v = &frame.values[at..at + channel.kind.width()];
         if channel.kind == ChannelKind::Rotation4 && v.iter().all(|x| x.is_finite()) {
-            calibration.offsets.insert(channel.name.clone(), conjugate(normalise([v[0], v[1], v[2], v[3]])));
+            calibration.offsets.insert(
+                channel.name.clone(),
+                conjugate(normalise([v[0], v[1], v[2], v[3]])),
+            );
         }
     }
-    let hips = rig.channel_index("Hips.position").map(|i| rig.column_offsets()[i] + 1);
-    if let Some(y) = hips.map(|at| frame.values[at]).filter(|y| y.is_finite() && *y > 0.1) {
+    let hips = rig
+        .channel_index("Hips.position")
+        .map(|i| rig.column_offsets()[i] + 1);
+    if let Some(y) = hips
+        .map(|at| frame.values[at])
+        .filter(|y| y.is_finite() && *y > 0.1)
+    {
         calibration.scale = reference_hips_height / y;
     }
     calibration

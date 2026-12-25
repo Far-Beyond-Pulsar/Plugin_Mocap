@@ -1,10 +1,10 @@
 //! The dockable panels of the mocap editor; each reads the shared session model.
 
-mod setup;
 mod inspector;
 mod open;
 mod scene;
 mod scene_mesh;
+mod setup;
 mod sources;
 mod timeline;
 mod viewport;

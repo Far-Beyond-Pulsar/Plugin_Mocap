@@ -33,8 +33,18 @@ pub struct Recorder<W: Write> {
 
 impl<W: Write> Recorder<W> {
     /// Starts a take for `rig` writing to `out`.
-    pub fn new(out: W, meta: &TakeMeta, rig: &RigProfile, block_frames: usize) -> Result<Self, CaptureError> {
-        let kinds = rig.channels.iter().zip(rig.column_offsets()).map(|(c, at)| (c.kind, at)).collect();
+    pub fn new(
+        out: W,
+        meta: &TakeMeta,
+        rig: &RigProfile,
+        block_frames: usize,
+    ) -> Result<Self, CaptureError> {
+        let kinds = rig
+            .channels
+            .iter()
+            .zip(rig.column_offsets())
+            .map(|(c, at)| (c.kind, at))
+            .collect();
         Ok(Self {
             writer: TakeWriter::new(out, meta, rig, block_frames)?,
             kinds,
@@ -87,8 +97,18 @@ impl<W: Write> Recorder<W> {
             let n = kind.width();
             if *kind == ChannelKind::Rotation4 {
                 let q = nlerp(
-                    [a.values[*at], a.values[at + 1], a.values[at + 2], a.values[at + 3]],
-                    [b.values[*at], b.values[at + 1], b.values[at + 2], b.values[at + 3]],
+                    [
+                        a.values[*at],
+                        a.values[at + 1],
+                        a.values[at + 2],
+                        a.values[at + 3],
+                    ],
+                    [
+                        b.values[*at],
+                        b.values[at + 1],
+                        b.values[at + 2],
+                        b.values[at + 3],
+                    ],
                     f,
                 );
                 self.scratch[*at..at + 4].copy_from_slice(&q);
@@ -114,7 +134,10 @@ impl<W: Write> Recorder<W> {
 
     /// Marks the frame about to be recorded.
     pub fn mark(&mut self, label: &str) -> Result<(), CaptureError> {
-        let marker = Marker { frame: self.stats.frames, label: label.to_owned() };
+        let marker = Marker {
+            frame: self.stats.frames,
+            label: label.to_owned(),
+        };
         Ok(self.writer.add_marker(&marker)?)
     }
 

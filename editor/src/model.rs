@@ -7,17 +7,20 @@
 //! services owned by the sources; file work is an editor task whose result
 //! lands in a slot this model polls from `pump`.
 
-use rust_i18n::t;
 use editor_task_queue::{TaskDescription, TaskDuration};
 use engine_fs::virtual_fs;
 use mocap_capture::{
-    CameraInput, CameraRig, apply_calibration, calibrate_neutral, coco17_rig, CaptureSource, EstimatorFactory, EstimatorSource, FilterSettings, MixInput, Mixer, OscSensorSource, PoseBus, SyncEstimate,
-    PoseFrame, Processor, RecordStats, Recorder, SessionClock, Skeleton, SourceDescriptor, SourceSink, SourceState,
-    SyntheticSource, VideoMailbox, VmcSource,
+    apply_calibration, calibrate_neutral, coco17_rig, CameraInput, CameraRig, CaptureSource,
+    EstimatorFactory, EstimatorSource, FilterSettings, MixInput, Mixer, OscSensorSource, PoseBus,
+    PoseFrame, Processor, RecordStats, Recorder, SessionClock, Skeleton, SourceDescriptor,
+    SourceSink, SourceState, SyncEstimate, SyntheticSource, VideoMailbox, VmcSource,
 };
 use mocap_format::signal::{sample_linear, sample_quat};
-use mocap_format::{read_take, Calibration, ChannelKind, ReadReport, RigProfile, SourceInfo, Take, TakeMeta};
+use mocap_format::{
+    read_take, Calibration, ChannelKind, ReadReport, RigProfile, SourceInfo, Take, TakeMeta,
+};
 use parking_lot::Mutex;
+use rust_i18n::t;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Instant;
@@ -56,7 +59,10 @@ pub struct SourceEntry {
 impl SourceEntry {
     /// True while the source is starting or delivering.
     pub fn running(&self) -> bool {
-        matches!(self.source.status().state, SourceState::Starting | SourceState::Live)
+        matches!(
+            self.source.status().state,
+            SourceState::Starting | SourceState::Live
+        )
     }
 
     /// The source's status for the list.
@@ -100,7 +106,9 @@ impl ActiveRecording {
 /// Closing the editor mid-recording releases the session: the take is still finished.
 impl Drop for SessionModel {
     fn drop(&mut self) {
-        let Some(recording) = self.recording.take() else { return };
+        let Some(recording) = self.recording.take() else {
+            return;
+        };
         let path = recording.path.clone();
         if let Err(error) = recording.finalise() {
             tracing::error!("could not finish the take {}: {error}", path.display());
@@ -246,7 +254,10 @@ impl SessionModel {
             || self.cameras_loading
             || self.playing
             || self.recording.is_some()
-            || matches!(self.calib.phase, CalibrationPhase::Guiding | CalibrationPhase::Solving)
+            || matches!(
+                self.calib.phase,
+                CalibrationPhase::Guiding | CalibrationPhase::Solving
+            )
             || self.sources.iter().any(SourceEntry::running)
     }
 
@@ -257,7 +268,9 @@ impl SessionModel {
 
     /// True while any camera delivers.
     pub fn live_video(&self) -> bool {
-        self.sources.iter().any(|s| s.descriptor.has_video && s.running())
+        self.sources
+            .iter()
+            .any(|s| s.descriptor.has_video && s.running())
     }
 
     /// The running cameras' feeds, with their source ids, in list order.
@@ -276,7 +289,8 @@ impl SessionModel {
 
     /// Why Record would do nothing right now, for the button's tooltip and the HUD.
     pub fn record_blocker(&self) -> Option<String> {
-        (self.recording.is_none() && !self.live_poses()).then(|| t!("Mocap.Record.NothingHint").to_string())
+        (self.recording.is_none() && !self.live_poses())
+            .then(|| t!("Mocap.Record.NothingHint").to_string())
     }
 
     /// The file being written, while recording.
@@ -291,25 +305,43 @@ impl SessionModel {
                 self.synthetic_count += 1;
                 Box::new(SyntheticSource::numbered(120.0, self.synthetic_count))
             }
-            NewSource::Vmc => Box::new(VmcSource::new(self.free_port(project_settings().vmc_port, "vmc"))),
-            NewSource::Sensor => Box::new(OscSensorSource::imu(self.free_port(project_settings().sensor_port, "sensor"))),
+            NewSource::Vmc => Box::new(VmcSource::new(
+                self.free_port(project_settings().vmc_port, "vmc"),
+            )),
+            NewSource::Sensor => Box::new(OscSensorSource::imu(
+                self.free_port(project_settings().sensor_port, "sensor"),
+            )),
         };
         self.push_source(source);
     }
 
     fn free_port(&self, first: u16, kind: &str) -> u16 {
         (first..first.saturating_add(100))
-            .find(|port| !self.sources.iter().any(|s| s.descriptor.id == format!("{kind}:{port}")))
+            .find(|port| {
+                !self
+                    .sources
+                    .iter()
+                    .any(|s| s.descriptor.id == format!("{kind}:{port}"))
+            })
             .unwrap_or(first)
     }
 
     fn push_source(&mut self, source: Box<dyn CaptureSource>) {
         let descriptor = source.descriptor();
-        if self.sources.iter().any(|s| s.descriptor.id == descriptor.id) {
+        if self
+            .sources
+            .iter()
+            .any(|s| s.descriptor.id == descriptor.id)
+        {
             self.status = t!("Mocap.Status.AlreadyListed", name = descriptor.label).to_string();
             return;
         }
-        self.sources.push(SourceEntry { descriptor, source, bus: PoseBus::new(1024), video: VideoMailbox::new() });
+        self.sources.push(SourceEntry {
+            descriptor,
+            source,
+            bus: PoseBus::new(1024),
+            video: VideoMailbox::new(),
+        });
     }
 
     /// Where the pose model is looked for: the one chosen, else
@@ -320,7 +352,10 @@ impl SessionModel {
             return path.clone();
         }
         let project_model = project_settings().pose_model;
-        if let (true, Ok(path)) = (project_model.is_empty(), std::env::var("PULSAR_MOCAP_POSE_MODEL")) {
+        if let (true, Ok(path)) = (
+            project_model.is_empty(),
+            std::env::var("PULSAR_MOCAP_POSE_MODEL"),
+        ) {
             return PathBuf::from(path);
         }
         let root = self
@@ -354,7 +389,9 @@ impl SessionModel {
     /// Adds body tracking for camera `index` (a source that runs the pose model
     /// on that camera's frames) and starts it.
     pub fn add_body_tracking(&mut self, index: usize) {
-        let Some(camera) = self.sources.get(index).filter(|s| s.descriptor.has_video) else { return };
+        let Some(camera) = self.sources.get(index).filter(|s| s.descriptor.has_video) else {
+            return;
+        };
         let id = format!("pose:{}", camera.descriptor.id);
         if let Some(existing) = self.sources.iter().position(|s| s.descriptor.id == id) {
             if !self.sources[existing].running() {
@@ -384,7 +421,11 @@ impl SessionModel {
                 let pose = s.bus.latest()?;
                 Some(KeypointOverlay {
                     camera_id: camera_id.to_owned(),
-                    points: pose.values.chunks_exact(3).map(|p| [p[0], p[1], p[2]]).collect(),
+                    points: pose
+                        .values
+                        .chunks_exact(3)
+                        .map(|p| [p[0], p[1], p[2]])
+                        .collect(),
                 })
             })
             .collect()
@@ -395,7 +436,10 @@ impl SessionModel {
         if index >= self.sources.len() {
             return;
         }
-        if self.recording.is_some() && self.sources[index].has_poses() && self.sources[index].running() {
+        if self.recording.is_some()
+            && self.sources[index].has_poses()
+            && self.sources[index].running()
+        {
             self.status = t!("Mocap.Status.StopBeforeRemove").to_string();
             return;
         }
@@ -405,7 +449,9 @@ impl SessionModel {
     /// Starts or stops source `index`. Sources are independent: any number and
     /// mix can run, and pose and sensor sources are merged into one take.
     pub fn toggle_source(&mut self, index: usize) {
-        let Some(entry) = self.sources.get(index) else { return };
+        let Some(entry) = self.sources.get(index) else {
+            return;
+        };
         if self.recording.is_some() && entry.has_poses() {
             self.status = t!("Mocap.Status.SourcesFixed").to_string();
             return;
@@ -415,7 +461,11 @@ impl SessionModel {
             return;
         }
         let entry = &mut self.sources[index];
-        let sink = SourceSink { poses: Arc::clone(&entry.bus), video: Arc::clone(&entry.video), clock: self.clock };
+        let sink = SourceSink {
+            poses: Arc::clone(&entry.bus),
+            video: Arc::clone(&entry.video),
+            clock: self.clock,
+        };
         if let Err(error) = entry.source.start(sink) {
             self.status = error.to_string();
         }
@@ -427,16 +477,27 @@ impl SessionModel {
         if self.recording.is_some() {
             return false;
         }
-        let running: Vec<&SourceEntry> = self.sources.iter().filter(|s| s.has_poses() && s.running()).collect();
+        let running: Vec<&SourceEntry> = self
+            .sources
+            .iter()
+            .filter(|s| s.has_poses() && s.running())
+            .collect();
         let ids: Vec<String> = running.iter().map(|s| s.descriptor.id.clone()).collect();
-        let current = self.mix.as_ref().is_some_and(|m| m.ids == ids && m.epoch == self.rig_epoch);
+        let current = self
+            .mix
+            .as_ref()
+            .is_some_and(|m| m.ids == ids && m.epoch == self.rig_epoch);
         if current || (self.mix.is_none() && ids.is_empty()) {
             return false;
         }
         let inputs: Vec<MixInput> = running
             .iter()
             .filter_map(|s| {
-                Some(MixInput { id: s.descriptor.id.clone(), rig: s.descriptor.rig.clone()?, bus: Arc::clone(&s.bus) })
+                Some(MixInput {
+                    id: s.descriptor.id.clone(),
+                    rig: s.descriptor.rig.clone()?,
+                    bus: Arc::clone(&s.bus),
+                })
             })
             .collect();
         if inputs.is_empty() {
@@ -451,11 +512,18 @@ impl SessionModel {
                 mixer.set_offset(id, *offset);
             }
             // With calibrated cameras, their keypoints are triangulated into 3D and recorded too.
-            self.derived = self.camera_rig.as_ref().and_then(|cams| flow::Derived::for_rig(&rig, &ids, cams));
+            self.derived = self
+                .camera_rig
+                .as_ref()
+                .and_then(|cams| flow::Derived::for_rig(&rig, &ids, cams));
             if self.derived.is_some() {
                 flow::Derived::extend_rig(&mut rig);
             }
-            self.mix = Some(MixState { mixer, ids, epoch: self.rig_epoch });
+            self.mix = Some(MixState {
+                mixer,
+                ids,
+                epoch: self.rig_epoch,
+            });
             self.rig = rig;
         }
         self.skeleton = Skeleton::new(&self.rig);
@@ -473,11 +541,19 @@ impl SessionModel {
         }
         self.cameras_loading = true;
         let slot = Arc::clone(&self.camera_slot);
-        let description = TaskDescription::new("List cameras", "mocap.capture", TaskDuration::Short);
+        let description =
+            TaskDescription::new("List cameras", "mocap.capture", TaskDuration::Short);
         editor_task_queue::global().submit(description, move |ctx| {
             ctx.set_phase("Enumerating cameras");
             let result = mocap_capture::enumerate_cameras()
-                .map(|list| list.into_iter().map(|c| CameraChoice { index: c.index, name: c.name }).collect())
+                .map(|list| {
+                    list.into_iter()
+                        .map(|c| CameraChoice {
+                            index: c.index,
+                            name: c.name,
+                        })
+                        .collect()
+                })
                 .map_err(|e| e.to_string());
             *slot.lock() = Some(result);
             Ok(())
@@ -493,7 +569,10 @@ impl SessionModel {
     /// Adds the camera `choice` as a source.
     #[cfg(feature = "camera")]
     pub fn add_camera(&mut self, choice: &CameraChoice) {
-        let info = mocap_capture::CameraInfo { index: choice.index.clone(), name: choice.name.clone() };
+        let info = mocap_capture::CameraInfo {
+            index: choice.index.clone(),
+            name: choice.name.clone(),
+        };
         let (width, height, fps) = project_settings().camera;
         let mode = mocap_capture::CameraMode { width, height, fps };
         self.push_source(Box::new(mocap_capture::CameraSource::new(info, mode)));
@@ -513,7 +592,10 @@ impl SessionModel {
         self.loading = true;
         let slot = Arc::clone(&self.open_slot);
         let description = TaskDescription::new(
-            format!("Open {}", path.file_name().and_then(|n| n.to_str()).unwrap_or("take")),
+            format!(
+                "Open {}",
+                path.file_name().and_then(|n| n.to_str()).unwrap_or("take")
+            ),
             "mocap.file",
             TaskDuration::Short,
         );
@@ -550,8 +632,19 @@ impl SessionModel {
         for (id, offset) in mix.mixer.offsets() {
             self.clock_offsets.insert(id, offset);
         }
-        let clear = report.iter().filter(|(id, e)| *id != reference && e.is_some_and(|e| e.margin >= 0.05 && e.correlation >= 0.3)).count();
-        self.status = t!("Mocap.Status.ClocksAligned", reference = reference, clear = clear, total = report.len().saturating_sub(1)).to_string();
+        let clear = report
+            .iter()
+            .filter(|(id, e)| {
+                *id != reference && e.is_some_and(|e| e.margin >= 0.05 && e.correlation >= 0.3)
+            })
+            .count();
+        self.status = t!(
+            "Mocap.Status.ClocksAligned",
+            reference = reference,
+            clear = clear,
+            total = report.len().saturating_sub(1)
+        )
+        .to_string();
         self.sync_report = report;
     }
 
@@ -600,7 +693,11 @@ impl SessionModel {
                     self.status = if report.is_clean() {
                         t!("Mocap.Status.Frames", count = take.frame_count()).to_string()
                     } else if report.truncated {
-                        t!("Mocap.Status.DamagedTruncated", blocks = report.bad_ranges.len()).to_string()
+                        t!(
+                            "Mocap.Status.DamagedTruncated",
+                            blocks = report.bad_ranges.len()
+                        )
+                        .to_string()
                     } else {
                         t!("Mocap.Status.Damaged", blocks = report.bad_ranges.len()).to_string()
                     };
@@ -648,14 +745,21 @@ impl SessionModel {
 
     /// `mixed` with the triangulated keypoints appended, when cameras are calibrated and tracking.
     fn with_triangulation(&self, mixed: &PoseFrame) -> PoseFrame {
-        let (Some(derived), Some(rig)) = (&self.derived, &self.camera_rig) else { return mixed.clone() };
+        let (Some(derived), Some(rig)) = (&self.derived, &self.camera_rig) else {
+            return mixed.clone();
+        };
         let mut values = mixed.values.clone();
         values.extend(derived.triangulate(rig, &mixed.values));
-        PoseFrame { values, ..mixed.clone() }
+        PoseFrame {
+            values,
+            ..mixed.clone()
+        }
     }
 
     fn record(&mut self, raw: &PoseFrame) {
-        let Some(recording) = &mut self.recording else { return };
+        let Some(recording) = &mut self.recording else {
+            return;
+        };
         if let Err(error) = recording.recorder.push(raw) {
             self.status = t!("Mocap.Status.RecordingStopped", error = error).to_string();
             self.recording = None;
@@ -674,7 +778,10 @@ impl SessionModel {
 
     /// Moves the playhead to `frame` (clamped to the take).
     pub fn seek(&mut self, frame: f64) {
-        let last = self.take.as_ref().map_or(0.0, |t| (t.frame_count().saturating_sub(1)) as f64);
+        let last = self
+            .take
+            .as_ref()
+            .map_or(0.0, |t| (t.frame_count().saturating_sub(1)) as f64);
         self.playhead = frame.clamp(0.0, last);
     }
 
@@ -690,7 +797,11 @@ impl SessionModel {
         if self.take.is_none() {
             return self.path.clone();
         }
-        let stem = self.path.file_stem().and_then(|s| s.to_str()).unwrap_or("take");
+        let stem = self
+            .path
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .unwrap_or("take");
         (2..)
             .map(|n| self.path.with_file_name(format!("{stem}_take{n}.mocap")))
             .find(|p| !virtual_fs::is_file(p))
@@ -704,19 +815,29 @@ impl SessionModel {
         }
         self.sync_mix();
         if self.mix.is_none() {
-            self.status = self.record_blocker().unwrap_or_else(|| t!("Mocap.Status.NothingToRecord").to_string());
+            self.status = self
+                .record_blocker()
+                .unwrap_or_else(|| t!("Mocap.Status.NothingToRecord").to_string());
             return;
         }
         let path = self.record_destination();
         let writer = match virtual_fs::open_write(&path) {
             Ok(writer) => writer,
             Err(error) => {
-                self.status = t!("Mocap.Status.CouldNotCreate", path = path.display(), error = error).to_string();
+                self.status = t!(
+                    "Mocap.Status.CouldNotCreate",
+                    path = path.display(),
+                    error = error
+                )
+                .to_string();
                 return;
             }
         };
         if let Some(cameras) = &self.camera_rig {
-            let calibration = self.calibration.get_or_insert_with(|| Calibration { scale: 1.0, ..Calibration::default() });
+            let calibration = self.calibration.get_or_insert_with(|| Calibration {
+                scale: 1.0,
+                ..Calibration::default()
+            });
             calibration.cameras = cameras.cameras.iter().map(|c| c.to_calibration()).collect();
         }
         let meta = self.new_take_meta(&path);
@@ -729,7 +850,11 @@ impl SessionModel {
                 }
                 self.recording = Some(ActiveRecording { recorder, path });
                 self.record_stats = RecordStats::default();
-                self.status = t!("Mocap.Status.RecordingSources", count = self.mix.as_ref().map_or(0, |m| m.ids.len())).to_string();
+                self.status = t!(
+                    "Mocap.Status.RecordingSources",
+                    count = self.mix.as_ref().map_or(0, |m| m.ids.len())
+                )
+                .to_string();
             }
             Err(error) => self.status = error.to_string(),
         }
@@ -758,10 +883,14 @@ impl SessionModel {
 
     /// Stops recording, finalises the file and opens it for review.
     pub fn stop_recording(&mut self) {
-        let Some(recording) = self.recording.take() else { return };
+        let Some(recording) = self.recording.take() else {
+            return;
+        };
         match recording.finalise() {
             Ok(path) => self.begin_open(path),
-            Err(error) => self.status = t!("Mocap.Status.CouldNotFinish", error = error).to_string(),
+            Err(error) => {
+                self.status = t!("Mocap.Status.CouldNotFinish", error = error).to_string()
+            }
         }
     }
 
@@ -803,21 +932,46 @@ impl SessionModel {
     /// the calibration put it.
     fn scene_cameras(&self) -> Vec<CameraInput> {
         let placed = |id: &str, rig: &[mocap_format::CameraCalibration]| {
-            rig.iter().find(|c| c.id == id).map(mocap_capture::CameraModel::from_calibration).map(|m| {
-                let (p, f) = (m.position(), m.forward());
-                ([p[0] as f32, p[1] as f32, p[2] as f32], [f[0] as f32, f[1] as f32, f[2] as f32])
-            })
+            rig.iter()
+                .find(|c| c.id == id)
+                .map(mocap_capture::CameraModel::from_calibration)
+                .map(|m| {
+                    let (p, f) = (m.position(), m.forward());
+                    (
+                        [p[0] as f32, p[1] as f32, p[2] as f32],
+                        [f[0] as f32, f[1] as f32, f[2] as f32],
+                    )
+                })
         };
         if !self.live_poses() {
-            if let Some(cameras) = self.take.as_ref().and_then(|t| t.calibration.as_ref()).map(|c| &c.cameras).filter(|c| !c.is_empty()) {
-                return cameras.iter().map(|c| CameraInput { label: c.id.clone(), pose: placed(&c.id, cameras) }).collect();
+            if let Some(cameras) = self
+                .take
+                .as_ref()
+                .and_then(|t| t.calibration.as_ref())
+                .map(|c| &c.cameras)
+                .filter(|c| !c.is_empty())
+            {
+                return cameras
+                    .iter()
+                    .map(|c| CameraInput {
+                        label: c.id.clone(),
+                        pose: placed(&c.id, cameras),
+                    })
+                    .collect();
             }
         }
-        let solved: Vec<mocap_format::CameraCalibration> = self.camera_rig.as_ref().map(|r| r.cameras.iter().map(|c| c.to_calibration()).collect()).unwrap_or_default();
+        let solved: Vec<mocap_format::CameraCalibration> = self
+            .camera_rig
+            .as_ref()
+            .map(|r| r.cameras.iter().map(|c| c.to_calibration()).collect())
+            .unwrap_or_default();
         self.sources
             .iter()
             .filter(|s| s.descriptor.has_video && s.running())
-            .map(|s| CameraInput { label: s.descriptor.label.clone(), pose: placed(&s.descriptor.id, &solved) })
+            .map(|s| CameraInput {
+                label: s.descriptor.label.clone(),
+                pose: placed(&s.descriptor.id, &solved),
+            })
             .collect()
     }
 
@@ -834,7 +988,14 @@ impl SessionModel {
         let (rig, values) = if self.live_poses() {
             match &self.live {
                 Some(live) => (&self.rig, live.values.clone()),
-                None => return mocap_capture::build_scene(&RigProfile::default(), &[], aspect, &cameras),
+                None => {
+                    return mocap_capture::build_scene(
+                        &RigProfile::default(),
+                        &[],
+                        aspect,
+                        &cameras,
+                    )
+                }
             }
         } else if let Some(take) = &self.take {
             (&take.rig, sample_take(take, self.playhead))
@@ -848,10 +1009,18 @@ impl SessionModel {
     /// runs, else the take at the playhead.
     pub fn current_figure(&self) -> Option<FigureView> {
         let (values, skeleton, rig) = if self.live_poses() {
-            (self.live.as_ref()?.values.clone(), &self.skeleton, &self.rig)
+            (
+                self.live.as_ref()?.values.clone(),
+                &self.skeleton,
+                &self.rig,
+            )
         } else {
             let take = self.take.as_ref()?;
-            (sample_take(take, self.playhead), self.take_skeleton.as_ref()?, &take.rig)
+            (
+                sample_take(take, self.playhead),
+                self.take_skeleton.as_ref()?,
+                &take.rig,
+            )
         };
         if skeleton.is_empty() {
             return None;
@@ -875,7 +1044,12 @@ pub fn sample_take(take: &Take, frame: f64) -> Vec<f32> {
     for (channel, at) in take.rig.channels.iter().zip(take.rig.column_offsets()) {
         if channel.kind == ChannelKind::Rotation4 {
             let q = sample_quat(
-                [&take.columns[at], &take.columns[at + 1], &take.columns[at + 2], &take.columns[at + 3]],
+                [
+                    &take.columns[at],
+                    &take.columns[at + 1],
+                    &take.columns[at + 2],
+                    &take.columns[at + 3],
+                ],
                 frame,
             );
             out[at..at + 4].copy_from_slice(&q);
@@ -900,9 +1074,14 @@ fn pose_factory(path: Arc<Mutex<PathBuf>>) -> EstimatorFactory {
         // A model on disk (chosen, or in the project) wins over the built-in one.
         let estimator = if virtual_fs::is_file(&path) {
             virtual_fs::read_file(&path)
-                .map_err(|e| t!("Mocap.Error.CouldNotRead", path = path.display(), error = e).to_string())
+                .map_err(|e| {
+                    t!("Mocap.Error.CouldNotRead", path = path.display(), error = e).to_string()
+                })
                 .and_then(|bytes| {
-                    let name = path.file_stem().and_then(|s| s.to_str()).unwrap_or("pose model");
+                    let name = path
+                        .file_stem()
+                        .and_then(|s| s.to_str())
+                        .unwrap_or("pose model");
                     mocap_capture::OnnxPoseEstimator::from_bytes(&bytes, name)
                 })
         } else {

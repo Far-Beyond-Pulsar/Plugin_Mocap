@@ -6,7 +6,10 @@ use common::human;
 use mocap_capture::{BodyPoints, Bone, Character, CharacterError, Side};
 use nalgebra::Vector3;
 
-const GLB: &[u8] = include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/../editor/assets/character.glb"));
+const GLB: &[u8] = include_bytes!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../editor/assets/character.glb"
+));
 
 fn character() -> Character {
     Character::from_glb(GLB).expect("the bundled character loads")
@@ -24,10 +27,22 @@ fn dist(a: [f32; 3], b: [f32; 3]) -> f32 {
 #[test]
 fn the_character_loads_with_its_skeleton_and_mesh() {
     let c = character();
-    assert!(c.vertices.len() > 1000 && c.indices.len() % 3 == 0, "{} vertices", c.vertices.len());
+    assert!(
+        c.vertices.len() > 1000 && c.indices.len() % 3 == 0,
+        "{} vertices",
+        c.vertices.len()
+    );
     assert!(c.joint_count() >= 20, "{} joints", c.joint_count());
-    assert!(c.vertices.iter().all(|v| v.joints.iter().all(|j| usize::from(*j) < c.joint_count())));
-    assert!(c.vertices.iter().all(|v| (v.weights.iter().sum::<f32>() - 1.0).abs() < 0.05), "weights are normalised");
+    assert!(c
+        .vertices
+        .iter()
+        .all(|v| v.joints.iter().all(|j| usize::from(*j) < c.joint_count())));
+    assert!(
+        c.vertices
+            .iter()
+            .all(|v| (v.weights.iter().sum::<f32>() - 1.0).abs() < 0.05),
+        "weights are normalised"
+    );
     let h = c.rest_height();
     assert!((1.6..1.95).contains(&h), "{h} m tall");
 }
@@ -37,10 +52,19 @@ fn bones_are_found_by_name_in_any_common_scheme_and_missing_ones_are_reported() 
     // The bundled skeleton uses VRM-style names; the loader maps them all.
     let c = character();
     let body = BodyPoints::from_coco17(&coco(0.0));
-    for bone in [Bone::Hips, Bone::Head, Bone::UpperArm(Side::Left), Bone::Foot(Side::Right), Bone::Toes(Side::Left)] {
+    for bone in [
+        Bone::Hips,
+        Bone::Head,
+        Bone::UpperArm(Side::Left),
+        Bone::Foot(Side::Right),
+        Bone::Toes(Side::Left),
+    ] {
         assert!(c.bone_position(&body, bone).is_some(), "{bone:?}");
     }
-    assert!(matches!(Character::from_glb(b"not a glb"), Err(CharacterError::Invalid(_))));
+    assert!(matches!(
+        Character::from_glb(b"not a glb"),
+        Err(CharacterError::Invalid(_))
+    ));
 }
 
 #[test]
@@ -48,7 +72,11 @@ fn the_rest_matrices_leave_the_character_as_modelled() {
     let c = character();
     let rest = c.rest_matrices();
     // A vertex bound to one joint stays where it was.
-    let v = c.vertices.iter().find(|v| v.weights[0] > 0.999).expect("a rigid vertex");
+    let v = c
+        .vertices
+        .iter()
+        .find(|v| v.weights[0] > 0.999)
+        .expect("a rigid vertex");
     let m = rest[usize::from(v.joints[0])];
     let p = [
         m[0][0] * v.position[0] + m[1][0] * v.position[1] + m[2][0] * v.position[2] + m[3][0],
@@ -79,7 +107,10 @@ fn the_pose_puts_each_bone_where_the_subjects_joint_is() {
         ] {
             let found = c.bone_position(&body, bone).expect("bone");
             let error = dist(found, points[joint]);
-            assert!(error < limit, "t {t}: {bone:?} is {error:.3} m from joint {joint}");
+            assert!(
+                error < limit,
+                "t {t}: {bone:?} is {error:.3} m from joint {joint}"
+            );
         }
     }
 }
@@ -96,21 +127,38 @@ fn the_character_is_scaled_to_the_subject_and_faces_the_way_they_do() {
         for k in 0..4 {
             let (m, w) = (matrices[usize::from(v.joints[k])], v.weights[k]);
             for (r, out) in p.iter_mut().enumerate() {
-                *out += w * (m[0][r] * v.position[0] + m[1][r] * v.position[1] + m[2][r] * v.position[2] + m[3][r]);
+                *out += w
+                    * (m[0][r] * v.position[0]
+                        + m[1][r] * v.position[1]
+                        + m[2][r] * v.position[2]
+                        + m[3][r]);
             }
         }
         skinned.push(p);
     }
     assert!(skinned.iter().all(|p| p.iter().all(|x| x.is_finite())));
-    let top = skinned.iter().map(|p| p[1]).fold(f32::NEG_INFINITY, f32::max);
+    let top = skinned
+        .iter()
+        .map(|p| p[1])
+        .fold(f32::NEG_INFINITY, f32::max);
     let bottom = skinned.iter().map(|p| p[1]).fold(f32::INFINITY, f32::min);
     let head_y = points[0][1];
-    assert!(top > head_y && top - head_y < 0.3, "the head top is {} above the nose", top - head_y);
+    assert!(
+        top > head_y && top - head_y < 0.3,
+        "the head top is {} above the nose",
+        top - head_y
+    );
     assert!(bottom.abs() < 0.2, "the feet are near the floor: {bottom}");
     // The nose side of the head is forward (+Z at yaw 0): the character's front is where the subject's nose is.
     let nose = points[0];
-    let nearest = skinned.iter().map(|p| dist(*p, nose)).fold(f32::INFINITY, f32::min);
-    assert!(nearest < 0.08, "the mesh has a surface near the nose: {nearest}");
+    let nearest = skinned
+        .iter()
+        .map(|p| dist(*p, nose))
+        .fold(f32::INFINITY, f32::min);
+    assert!(
+        nearest < 0.08,
+        "the mesh has a surface near the nose: {nearest}"
+    );
 }
 
 #[test]

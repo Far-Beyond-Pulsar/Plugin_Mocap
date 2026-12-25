@@ -1,15 +1,17 @@
 //! The mocap editor: one dock workspace over one session model.
 
-use rust_i18n::t;
 use crate::model::SessionModel;
-use crate::panels::{InspectorPanel, ScenePanel, SetupPanel, SourcesPanel, TimelinePanel, ViewportPanel};
+use crate::panels::{
+    InspectorPanel, ScenePanel, SetupPanel, SourcesPanel, TimelinePanel, ViewportPanel,
+};
 use gpui::*;
+use rust_i18n::t;
 use std::path::PathBuf;
 use std::sync::Arc;
+use ui::button::{Button, ButtonVariants as _};
 use ui::dock::{DockChannel, DockItem, Panel, PanelEvent, PanelView};
 use ui::workspace::Workspace;
 use ui::PixelsExt as _;
-use ui::button::{Button, ButtonVariants as _};
 use ui::{h_flex, v_flex, ActiveTheme, IconName, Sizable as _};
 
 /// The dock channel the mocap editor's panels share (others are 1 and 3 to 7).
@@ -85,10 +87,29 @@ impl MocapEditor {
                                 .justify_between()
                                 .border_b_1()
                                 .border_color(theme.border)
-                                .child(div().text_sm().font_weight(FontWeight::SEMIBOLD).child(diagram.title()))
-                                .child(Button::new("mocap-preview-close").icon(IconName::Close).label(t!("Mocap.Preview.Close").to_string()).ghost().small().on_click(move |_, _, cx| close_button(cx))),
+                                .child(
+                                    div()
+                                        .text_sm()
+                                        .font_weight(FontWeight::SEMIBOLD)
+                                        .child(diagram.title()),
+                                )
+                                .child(
+                                    Button::new("mocap-preview-close")
+                                        .icon(IconName::Close)
+                                        .label(t!("Mocap.Preview.Close").to_string())
+                                        .ghost()
+                                        .small()
+                                        .on_click(move |_, _, cx| close_button(cx)),
+                                ),
                         )
-                        .child(div().p_2().child(img(image).w(px(picture_w)).h(px(picture_h)).object_fit(ObjectFit::Contain))),
+                        .child(
+                            div().p_2().child(
+                                img(image)
+                                    .w(px(picture_w))
+                                    .h(px(picture_h))
+                                    .object_fit(ObjectFit::Contain),
+                            ),
+                        ),
                 )
                 .into_any_element(),
         )
@@ -99,20 +120,33 @@ impl MocapEditor {
         let model = cx.new(|_| SessionModel::new(path.clone()));
         // Re-render (and so pump) when a task or the panels change the model.
         cx.observe(&model, |_, _, cx| cx.notify()).detach();
-        Self { path, model, workspace: None, focus_handle: cx.focus_handle() }
+        Self {
+            path,
+            model,
+            workspace: None,
+            focus_handle: cx.focus_handle(),
+        }
     }
 
     fn initialize_workspace(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let model = self.model.clone();
-        let workspace = cx.new(|cx| Workspace::new_with_channel("mocap-workspace", DockChannel(DOCK_CHANNEL), window, cx));
+        let workspace = cx.new(|cx| {
+            Workspace::new_with_channel("mocap-workspace", DockChannel(DOCK_CHANNEL), window, cx)
+        });
         workspace.update(cx, |workspace, cx| {
             let dock = workspace.dock_area().downgrade();
-            let viewport: Arc<dyn PanelView> = Arc::new(cx.new(|cx| ViewportPanel::new(model.clone(), cx)));
-            let scene: Arc<dyn PanelView> = Arc::new(cx.new(|cx| ScenePanel::new(model.clone(), cx)));
-            let sources: Arc<dyn PanelView> = Arc::new(cx.new(|cx| SourcesPanel::new(model.clone(), cx)));
-            let inspector: Arc<dyn PanelView> = Arc::new(cx.new(|cx| InspectorPanel::new(model.clone(), cx)));
-            let setup: Arc<dyn PanelView> = Arc::new(cx.new(|cx| SetupPanel::new(model.clone(), cx)));
-            let timeline: Arc<dyn PanelView> = Arc::new(cx.new(|cx| TimelinePanel::new(model.clone(), cx)));
+            let viewport: Arc<dyn PanelView> =
+                Arc::new(cx.new(|cx| ViewportPanel::new(model.clone(), cx)));
+            let scene: Arc<dyn PanelView> =
+                Arc::new(cx.new(|cx| ScenePanel::new(model.clone(), cx)));
+            let sources: Arc<dyn PanelView> =
+                Arc::new(cx.new(|cx| SourcesPanel::new(model.clone(), cx)));
+            let inspector: Arc<dyn PanelView> =
+                Arc::new(cx.new(|cx| InspectorPanel::new(model.clone(), cx)));
+            let setup: Arc<dyn PanelView> =
+                Arc::new(cx.new(|cx| SetupPanel::new(model.clone(), cx)));
+            let timeline: Arc<dyn PanelView> =
+                Arc::new(cx.new(|cx| TimelinePanel::new(model.clone(), cx)));
             let center = DockItem::split(
                 Axis::Horizontal,
                 vec![
@@ -138,12 +172,30 @@ impl MocapEditor {
         let theme = cx.theme().clone();
         let (recording, blocker, summary) = {
             let m = self.model.read(cx);
-            (m.is_recording(), m.record_blocker(), m.calibration_summary())
+            (
+                m.is_recording(),
+                m.record_blocker(),
+                m.calibration_summary(),
+            )
         };
         let record = Button::new("mocap-record")
-            .icon(if recording { IconName::Pause } else { IconName::Circle })
-            .label(if recording { t!("Mocap.Toolbar.Stop").to_string() } else { t!("Mocap.Toolbar.Record").to_string() })
-            .tooltip(blocker.unwrap_or_else(|| if recording { t!("Mocap.Toolbar.StopRecording").to_string() } else { t!("Mocap.Toolbar.RecordTooltip").to_string() }))
+            .icon(if recording {
+                IconName::Pause
+            } else {
+                IconName::Circle
+            })
+            .label(if recording {
+                t!("Mocap.Toolbar.Stop").to_string()
+            } else {
+                t!("Mocap.Toolbar.Record").to_string()
+            })
+            .tooltip(blocker.unwrap_or_else(|| {
+                if recording {
+                    t!("Mocap.Toolbar.StopRecording").to_string()
+                } else {
+                    t!("Mocap.Toolbar.RecordTooltip").to_string()
+                }
+            }))
             .small()
             .on_click(cx.listener(|this, _, _, cx| {
                 this.model.update(cx, |m, cx| {
@@ -155,7 +207,11 @@ impl MocapEditor {
                     cx.notify();
                 });
             }));
-        let record = if recording { record.danger() } else { record.ghost() };
+        let record = if recording {
+            record.danger()
+        } else {
+            record.ghost()
+        };
         h_flex()
             .w_full()
             .h(px(34.))
@@ -166,14 +222,26 @@ impl MocapEditor {
             .border_b_1()
             .border_color(theme.border)
             .child(record)
-            .child(Button::new("mocap-marker").icon(IconName::Bookmark).label(t!("Mocap.Toolbar.Marker").to_string()).ghost().small().on_click(cx.listener(|this, _, _, cx| {
-                this.model.update(cx, |m, cx| {
-                    m.mark();
-                    cx.notify();
-                });
-            })))
+            .child(
+                Button::new("mocap-marker")
+                    .icon(IconName::Bookmark)
+                    .label(t!("Mocap.Toolbar.Marker").to_string())
+                    .ghost()
+                    .small()
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.model.update(cx, |m, cx| {
+                            m.mark();
+                            cx.notify();
+                        });
+                    })),
+            )
             .child(div().flex_1())
-            .child(div().text_xs().text_color(theme.muted_foreground).child(summary.unwrap_or_else(|| t!("Mocap.Toolbar.NotSetUp").to_string())))
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(theme.muted_foreground)
+                    .child(summary.unwrap_or_else(|| t!("Mocap.Toolbar.NotSetUp").to_string())),
+            )
     }
 
     /// The strip below the panels: what the session is doing.
@@ -183,9 +251,17 @@ impl MocapEditor {
         let live = m.sources.iter().filter(|s| s.running()).count();
         let recording = if m.is_recording() {
             let stats = m.record_stats;
-            t!("Mocap.Status.Recording", frames = stats.frames, gaps = stats.gap_frames, dropped = m.bus_dropped()).to_string()
+            t!(
+                "Mocap.Status.Recording",
+                frames = stats.frames,
+                gaps = stats.gap_frames,
+                dropped = m.bus_dropped()
+            )
+            .to_string()
         } else {
-            m.record_blocker().map(|r| t!("Mocap.Status.RecordBlocked", reason = r).to_string()).unwrap_or_default()
+            m.record_blocker()
+                .map(|r| t!("Mocap.Status.RecordBlocked", reason = r).to_string())
+                .unwrap_or_default()
         };
         h_flex()
             .w_full()
@@ -200,7 +276,16 @@ impl MocapEditor {
             .text_color(theme.muted_foreground)
             .child(div().flex_1().min_w_0().truncate().child(m.status.clone()))
             .child(div().child(recording))
-            .child(div().child(t!("Mocap.Status.SourcesLive", live = live, total = m.sources.len()).to_string()))
+            .child(
+                div().child(
+                    t!(
+                        "Mocap.Status.SourcesLive",
+                        live = live,
+                        total = m.sources.len()
+                    )
+                    .to_string(),
+                ),
+            )
     }
 }
 
@@ -222,12 +307,24 @@ impl Panel for MocapEditor {
     }
 
     fn title(&self, _window: &Window, _cx: &App) -> AnyElement {
-        let name = self.path.file_name().and_then(|n| n.to_str()).unwrap_or("Mocap").to_owned();
-        h_flex().gap_2().items_center().child(div().text_sm().child(name)).into_any_element()
+        let name = self
+            .path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("Mocap")
+            .to_owned();
+        h_flex()
+            .gap_2()
+            .items_center()
+            .child(div().text_sm().child(name))
+            .into_any_element()
     }
 
     fn dump(&self, _cx: &App) -> ui::dock::PanelState {
-        ui::dock::PanelState { panel_name: self.panel_name().to_string(), ..Default::default() }
+        ui::dock::PanelState {
+            panel_name: self.panel_name().to_string(),
+            ..Default::default()
+        }
     }
 
     fn inner_padding(&self, _cx: &App) -> bool {
@@ -260,12 +357,12 @@ impl Render for MocapEditor {
             .relative()
             .size_full()
             .child(
-        v_flex()
-            .size_full()
-            .bg(cx.theme().background)
-            .child(self.toolbar(cx))
-            .child(div().flex_1().min_h_0().w_full().child(content))
-            .child(self.status_bar(cx))
+                v_flex()
+                    .size_full()
+                    .bg(cx.theme().background)
+                    .child(self.toolbar(cx))
+                    .child(div().flex_1().min_h_0().w_full().child(content))
+                    .child(self.status_bar(cx)),
             )
             .children(modal)
     }

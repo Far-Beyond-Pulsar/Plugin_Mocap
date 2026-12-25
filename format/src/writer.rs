@@ -69,7 +69,10 @@ impl<W: Write> TakeWriter<W> {
         block_frames: usize,
     ) -> Result<Self, FormatError> {
         rig.validate()?;
-        let mut counting = Counting { inner: out, written: 0 };
+        let mut counting = Counting {
+            inner: out,
+            written: 0,
+        };
         counting.put(&MAGIC)?;
         counting.put(&VERSION.to_le_bytes())?;
         counting.put(&0u16.to_le_bytes())?;
@@ -93,7 +96,10 @@ impl<W: Write> TakeWriter<W> {
     /// Appends one frame: one sample per column, `NaN` for a gap.
     pub fn push_frame(&mut self, frame: &[f32]) -> Result<(), FormatError> {
         if frame.len() != self.pending.len() {
-            return Err(FormatError::FrameWidth { got: frame.len(), expected: self.pending.len() });
+            return Err(FormatError::FrameWidth {
+                got: frame.len(),
+                expected: self.pending.len(),
+            });
         }
         for (column, value) in self.pending.iter_mut().zip(frame) {
             column.push(*value);
@@ -106,12 +112,14 @@ impl<W: Write> TakeWriter<W> {
 
     /// Writes a marker now (a crash keeps it).
     pub fn add_marker(&mut self, marker: &Marker) -> Result<(), FormatError> {
-        self.out.chunk(FOURCC_EVENTS, &serde_json::to_vec(&[marker])?)
+        self.out
+            .chunk(FOURCC_EVENTS, &serde_json::to_vec(&[marker])?)
     }
 
     /// Writes the calibration (the last one written wins on read).
     pub fn set_calibration(&mut self, calibration: &Calibration) -> Result<(), FormatError> {
-        self.out.chunk(FOURCC_CALIBRATION, &serde_json::to_vec(calibration)?)
+        self.out
+            .chunk(FOURCC_CALIBRATION, &serde_json::to_vec(calibration)?)
     }
 
     /// Writes the pending frames as a block and flushes the destination: the
@@ -129,7 +137,8 @@ impl<W: Write> TakeWriter<W> {
         payload.extend_from_slice(&self.next_frame.to_le_bytes());
         payload.extend_from_slice(&(frames as u32).to_le_bytes());
         payload.extend_from_slice(&lz4_flex::compress_prepend_size(&raw));
-        self.index.push((self.next_frame, frames as u32, self.out.written));
+        self.index
+            .push((self.next_frame, frames as u32, self.out.written));
         self.out.chunk(FOURCC_BLOCK, &payload)?;
         self.out.inner.flush()?;
         self.next_frame += frames as u64;

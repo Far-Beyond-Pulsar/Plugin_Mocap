@@ -60,11 +60,19 @@ fn rotate(q: [f32; 4], v: [f32; 3]) -> [f32; 3] {
     let u = [q[0], q[1], q[2]];
     let w = q[3];
     let cross = |a: [f32; 3], b: [f32; 3]| {
-        [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+        [
+            a[1] * b[2] - a[2] * b[1],
+            a[2] * b[0] - a[0] * b[2],
+            a[0] * b[1] - a[1] * b[0],
+        ]
     };
     let t = cross(u, v).map(|c| 2.0 * c);
     let ut = cross(u, t);
-    [v[0] + w * t[0] + ut[0], v[1] + w * t[1] + ut[1], v[2] + w * t[2] + ut[2]]
+    [
+        v[0] + w * t[0] + ut[0],
+        v[1] + w * t[1] + ut[1],
+        v[2] + w * t[2] + ut[2],
+    ]
 }
 
 fn mul(a: [f32; 4], b: [f32; 4]) -> [f32; 4] {
@@ -90,14 +98,20 @@ impl Skeleton {
     pub fn new(rig: &RigProfile) -> Self {
         let n = rig.joints.len();
         let mut skeleton = Self {
-            parents: rig.joints.iter().map(|j| j.parent.map(usize::from)).collect(),
+            parents: rig
+                .joints
+                .iter()
+                .map(|j| j.parent.map(usize::from))
+                .collect(),
             rest: rig.joints.iter().map(|j| rest_offset(&j.name)).collect(),
             rotation_column: vec![None; n],
             position_column: vec![None; n],
             root_shift: Self::figure_spacing(rig),
         };
         for (channel, at) in rig.channels.iter().zip(rig.column_offsets()) {
-            let Some(joint) = channel.joint.map(usize::from).filter(|j| *j < n) else { continue };
+            let Some(joint) = channel.joint.map(usize::from).filter(|j| *j < n) else {
+                continue;
+            };
             match channel.kind {
                 ChannelKind::Rotation4 => skeleton.rotation_column[joint] = Some(at),
                 ChannelKind::Position3 => skeleton.position_column[joint] = Some(at),
@@ -134,7 +148,11 @@ impl Skeleton {
 
     /// `(parent, child)` pairs: the bones to draw.
     pub fn bones(&self) -> Vec<(usize, usize)> {
-        self.parents.iter().enumerate().filter_map(|(j, p)| p.map(|p| (p, j))).collect()
+        self.parents
+            .iter()
+            .enumerate()
+            .filter_map(|(j, p)| p.map(|p| (p, j)))
+            .collect()
     }
 
     /// World positions of every joint for `values` (a pose frame's columns).
@@ -155,7 +173,11 @@ impl Skeleton {
             match self.parents[j] {
                 Some(p) => {
                     let at = rotate(rotations[p], offset);
-                    positions[j] = [positions[p][0] + at[0], positions[p][1] + at[1], positions[p][2] + at[2]];
+                    positions[j] = [
+                        positions[p][0] + at[0],
+                        positions[p][1] + at[1],
+                        positions[p][2] + at[2],
+                    ];
                     rotations[j] = mul(rotations[p], local_q);
                 }
                 None => {

@@ -15,35 +15,81 @@ fn frame(w: u32, h: u32, lights: &[(f64, f64, f64, f64)], background: u8) -> Vid
             data[i..i + 4].copy_from_slice(&[v, v, v, 255]);
         }
     }
-    VideoFrame { width: w, height: h, format: PixelFormat::Rgba8, data: Arc::from(data), sequence: 1, time_s: 0.0 }
+    VideoFrame {
+        width: w,
+        height: h,
+        format: PixelFormat::Rgba8,
+        data: Arc::from(data),
+        sequence: 1,
+        time_s: 0.0,
+    }
 }
 
 #[test]
 fn a_light_is_found_to_a_fraction_of_a_pixel() {
-    for (x, y) in [(300.3, 200.7), (17.5, 400.2), (900.9, 100.1), (640.0, 360.0)] {
+    for (x, y) in [
+        (300.3, 200.7),
+        (17.5, 400.2),
+        (900.9, 100.1),
+        (640.0, 360.0),
+    ] {
         let spot = find_light(&frame(960, 540, &[(x, y, 2.2, 255.0)], 12)).expect("a light");
-        assert!((spot.x - x).abs() < 0.3 && (spot.y - y).abs() < 0.3, "({x}, {y}) found at ({:.2}, {:.2})", spot.x, spot.y);
+        assert!(
+            (spot.x - x).abs() < 0.3 && (spot.y - y).abs() < 0.3,
+            "({x}, {y}) found at ({:.2}, {:.2})",
+            spot.x,
+            spot.y
+        );
     }
 }
 
 #[test]
 fn no_light_a_faint_one_or_a_washed_out_frame_is_nothing() {
     assert!(find_light(&frame(640, 360, &[], 30)).is_none());
-    assert!(find_light(&frame(640, 360, &[(300.0, 200.0, 2.0, 120.0)], 20)).is_none(), "too faint");
-    assert!(find_light(&frame(640, 360, &[], 230)).is_none(), "everything is lit");
-    assert!(find_light(&frame(640, 360, &[(300.0, 200.0, 60.0, 255.0)], 0)).is_none(), "a lit wall is not a point");
+    assert!(
+        find_light(&frame(640, 360, &[(300.0, 200.0, 2.0, 120.0)], 20)).is_none(),
+        "too faint"
+    );
+    assert!(
+        find_light(&frame(640, 360, &[], 230)).is_none(),
+        "everything is lit"
+    );
+    assert!(
+        find_light(&frame(640, 360, &[(300.0, 200.0, 60.0, 255.0)], 0)).is_none(),
+        "a lit wall is not a point"
+    );
 }
 
 #[test]
 fn two_lights_of_the_same_strength_are_ambiguous_but_a_much_brighter_one_wins() {
-    assert!(find_light(&frame(640, 360, &[(100.0, 100.0, 2.0, 255.0), (500.0, 250.0, 2.0, 255.0)], 10)).is_none());
-    let spot = find_light(&frame(640, 360, &[(100.0, 100.0, 5.0, 255.0), (500.0, 250.0, 1.2, 255.0)], 10)).expect("the larger, brighter one");
+    assert!(find_light(&frame(
+        640,
+        360,
+        &[(100.0, 100.0, 2.0, 255.0), (500.0, 250.0, 2.0, 255.0)],
+        10
+    ))
+    .is_none());
+    let spot = find_light(&frame(
+        640,
+        360,
+        &[(100.0, 100.0, 5.0, 255.0), (500.0, 250.0, 1.2, 255.0)],
+        10,
+    ))
+    .expect("the larger, brighter one");
     assert!((spot.x - 100.0).abs() < 0.5);
 }
 
 fn lit_room(w: u32, h: u32, spot: Option<(f64, f64)>) -> VideoFrame {
     // A bright monitor and a bright window that never move, over a mid-grey room.
-    let mut f = frame(w, h, &spot.map(|(x, y)| (x, y, 2.5, 255.0)).into_iter().collect::<Vec<_>>(), 70);
+    let mut f = frame(
+        w,
+        h,
+        &spot
+            .map(|(x, y)| (x, y, 2.5, 255.0))
+            .into_iter()
+            .collect::<Vec<_>>(),
+        70,
+    );
     let mut data = f.data.to_vec();
     for y in 0..h {
         for x in 0..w {
@@ -66,15 +112,32 @@ fn a_moving_light_is_found_in_a_lit_room_where_the_plain_search_gives_up() {
     for _ in 0..12 {
         assert!(tracker.update(&lit_room(640, 360, None)).is_none());
     }
-    assert!(find_light(&lit_room(640, 360, Some((400.3, 250.6)))).is_none(), "the monitor and the window are as bright as a light");
-    let spot = tracker.update(&lit_room(640, 360, Some((400.3, 250.6)))).expect("the new bright point");
-    assert!((spot.x - 400.3).abs() < 0.6 && (spot.y - 250.6).abs() < 0.6, "found ({:.2}, {:.2})", spot.x, spot.y);
+    assert!(
+        find_light(&lit_room(640, 360, Some((400.3, 250.6)))).is_none(),
+        "the monitor and the window are as bright as a light"
+    );
+    let spot = tracker
+        .update(&lit_room(640, 360, Some((400.3, 250.6))))
+        .expect("the new bright point");
+    assert!(
+        (spot.x - 400.3).abs() < 0.6 && (spot.y - 250.6).abs() < 0.6,
+        "found ({:.2}, {:.2})",
+        spot.x,
+        spot.y
+    );
     assert_eq!(tracker.status(), "seeing the light");
     // It follows the light as it moves, and a room with no light says so.
     for k in 0..30 {
         let (x, y) = (560.0 - k as f64 * 7.0, 240.0 + k as f64 * 2.5);
-        let found = tracker.update(&lit_room(640, 360, Some((x, y)))).expect("still found");
-        assert!((found.x - x).abs() < 1.0 && (found.y - y).abs() < 1.0, "step {k}: ({:.1}, {:.1}) for ({x:.1}, {y:.1})", found.x, found.y);
+        let found = tracker
+            .update(&lit_room(640, 360, Some((x, y))))
+            .expect("still found");
+        assert!(
+            (found.x - x).abs() < 1.0 && (found.y - y).abs() < 1.0,
+            "step {k}: ({:.1}, {:.1}) for ({x:.1}, {y:.1})",
+            found.x,
+            found.y
+        );
     }
     for _ in 0..3 {
         tracker.update(&lit_room(640, 360, None));

@@ -74,7 +74,12 @@ struct GpuVertex {
 
 impl From<&CharacterVertex> for GpuVertex {
     fn from(v: &CharacterVertex) -> Self {
-        Self { position: v.position, normal: v.normal, joints: v.joints, weights: v.weights }
+        Self {
+            position: v.position,
+            normal: v.normal,
+            joints: v.joints,
+            weights: v.weights,
+        }
     }
 }
 
@@ -100,12 +105,15 @@ pub struct View {
 impl View {
     /// The orthographic view-projection for a target of `width` by `height` pixels.
     fn matrix(&self, width: f32, height: f32) -> Matrix4<f32> {
-        let to_view = Rotation3::from_axis_angle(&Vector3::x_axis(), self.pitch) * Rotation3::from_axis_angle(&Vector3::y_axis(), self.yaw);
+        let to_view = Rotation3::from_axis_angle(&Vector3::x_axis(), self.pitch)
+            * Rotation3::from_axis_angle(&Vector3::y_axis(), self.yaw);
         let ortho = {
             let sy = 2.0 / self.height_m;
             let sx = sy * height / width.max(1.0);
             // Nearer is larger z in the view; the depth range is the stage with room around it.
-            Matrix4::new(sx, 0.0, 0.0, 0.0, 0.0, sy, 0.0, 0.0, 0.0, 0.0, -0.05, 0.5, 0.0, 0.0, 0.0, 1.0)
+            Matrix4::new(
+                sx, 0.0, 0.0, 0.0, 0.0, sy, 0.0, 0.0, 0.0, 0.0, -0.05, 0.5, 0.0, 0.0, 0.0, 1.0,
+            )
         };
         ortho * to_view.to_homogeneous() * Matrix4::new_translation(&-Vector3::from(self.pivot))
     }
@@ -133,24 +141,59 @@ pub struct CharacterRenderer {
 
 impl CharacterRenderer {
     /// Uploads `character` for drawing into targets of `format`.
-    pub fn new(device: &wgpu::Device, queue: &wgpu::Queue, format: wgpu::TextureFormat, character: &Character) -> Option<Self> {
+    pub fn new(
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        format: wgpu::TextureFormat,
+        character: &Character,
+    ) -> Option<Self> {
         if character.joint_count() > MAX_JOINTS {
             return None;
         }
-        let module = device.create_shader_module(wgpu::ShaderModuleDescriptor { label: Some("mocap character"), source: wgpu::ShaderSource::Wgsl(SHADER.into()) });
+        let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some("mocap character"),
+            source: wgpu::ShaderSource::Wgsl(SHADER.into()),
+        });
         let uniform = |binding: u32| wgpu::BindGroupLayoutEntry {
             binding,
             visibility: wgpu::ShaderStages::VERTEX | wgpu::ShaderStages::FRAGMENT,
-            ty: wgpu::BindingType::Buffer { ty: wgpu::BufferBindingType::Uniform, has_dynamic_offset: false, min_binding_size: None },
+            ty: wgpu::BindingType::Buffer {
+                ty: wgpu::BufferBindingType::Uniform,
+                has_dynamic_offset: false,
+                min_binding_size: None,
+            },
             count: None,
         };
-        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor { label: Some("mocap character layout"), entries: &[uniform(0), uniform(1)] });
-        let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: Some("mocap character pipeline layout"), bind_group_layouts: &[Some(&layout)], immediate_size: 0 });
+        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("mocap character layout"),
+            entries: &[uniform(0), uniform(1)],
+        });
+        let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("mocap character pipeline layout"),
+            bind_group_layouts: &[Some(&layout)],
+            immediate_size: 0,
+        });
         let attributes = [
-            wgpu::VertexAttribute { format: wgpu::VertexFormat::Float32x3, offset: 0, shader_location: 0 },
-            wgpu::VertexAttribute { format: wgpu::VertexFormat::Float32x3, offset: 12, shader_location: 1 },
-            wgpu::VertexAttribute { format: wgpu::VertexFormat::Uint16x4, offset: 24, shader_location: 2 },
-            wgpu::VertexAttribute { format: wgpu::VertexFormat::Float32x4, offset: 32, shader_location: 3 },
+            wgpu::VertexAttribute {
+                format: wgpu::VertexFormat::Float32x3,
+                offset: 0,
+                shader_location: 0,
+            },
+            wgpu::VertexAttribute {
+                format: wgpu::VertexFormat::Float32x3,
+                offset: 12,
+                shader_location: 1,
+            },
+            wgpu::VertexAttribute {
+                format: wgpu::VertexFormat::Uint16x4,
+                offset: 24,
+                shader_location: 2,
+            },
+            wgpu::VertexAttribute {
+                format: wgpu::VertexFormat::Float32x4,
+                offset: 32,
+                shader_location: 3,
+            },
         ];
         let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("mocap character"),
@@ -159,15 +202,26 @@ impl CharacterRenderer {
                 module: &module,
                 entry_point: Some("vs_main"),
                 compilation_options: wgpu::PipelineCompilationOptions::default(),
-                buffers: &[Some(wgpu::VertexBufferLayout { array_stride: std::mem::size_of::<GpuVertex>() as u64, step_mode: wgpu::VertexStepMode::Vertex, attributes: &attributes })],
+                buffers: &[Some(wgpu::VertexBufferLayout {
+                    array_stride: std::mem::size_of::<GpuVertex>() as u64,
+                    step_mode: wgpu::VertexStepMode::Vertex,
+                    attributes: &attributes,
+                })],
             },
             fragment: Some(wgpu::FragmentState {
                 module: &module,
                 entry_point: Some("fs_main"),
                 compilation_options: wgpu::PipelineCompilationOptions::default(),
-                targets: &[Some(wgpu::ColorTargetState { format, blend: Some(wgpu::BlendState::REPLACE), write_mask: wgpu::ColorWrites::ALL })],
+                targets: &[Some(wgpu::ColorTargetState {
+                    format,
+                    blend: Some(wgpu::BlendState::REPLACE),
+                    write_mask: wgpu::ColorWrites::ALL,
+                })],
             }),
-            primitive: wgpu::PrimitiveState { cull_mode: Some(wgpu::Face::Back), ..wgpu::PrimitiveState::default() },
+            primitive: wgpu::PrimitiveState {
+                cull_mode: Some(wgpu::Face::Back),
+                ..wgpu::PrimitiveState::default()
+            },
             depth_stencil: Some(wgpu::DepthStencilState {
                 format: DEPTH_FORMAT,
                 depth_write_enabled: Some(true),
@@ -175,24 +229,71 @@ impl CharacterRenderer {
                 stencil: wgpu::StencilState::default(),
                 bias: wgpu::DepthBiasState::default(),
             }),
-            multisample: wgpu::MultisampleState { count: SAMPLES, mask: !0, alpha_to_coverage_enabled: false },
+            multisample: wgpu::MultisampleState {
+                count: SAMPLES,
+                mask: !0,
+                alpha_to_coverage_enabled: false,
+            },
             multiview_mask: None,
             cache: None,
         });
         let vertices: Vec<GpuVertex> = character.vertices.iter().map(GpuVertex::from).collect();
-        let buffer = |label: &str, usage: wgpu::BufferUsages, size: u64| device.create_buffer(&wgpu::BufferDescriptor { label: Some(label), size, usage, mapped_at_creation: false });
-        let globals = buffer("mocap character globals", wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST, std::mem::size_of::<Globals>() as u64);
-        let skin = buffer("mocap character skin", wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST, (MAX_JOINTS * 64) as u64);
-        let vertex_buffer = buffer("mocap character vertices", wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST, (vertices.len() * std::mem::size_of::<GpuVertex>()) as u64);
-        let index_buffer = buffer("mocap character indices", wgpu::BufferUsages::INDEX | wgpu::BufferUsages::COPY_DST, (character.indices.len() * 4) as u64);
+        let buffer = |label: &str, usage: wgpu::BufferUsages, size: u64| {
+            device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some(label),
+                size,
+                usage,
+                mapped_at_creation: false,
+            })
+        };
+        let globals = buffer(
+            "mocap character globals",
+            wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            std::mem::size_of::<Globals>() as u64,
+        );
+        let skin = buffer(
+            "mocap character skin",
+            wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            (MAX_JOINTS * 64) as u64,
+        );
+        let vertex_buffer = buffer(
+            "mocap character vertices",
+            wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+            (vertices.len() * std::mem::size_of::<GpuVertex>()) as u64,
+        );
+        let index_buffer = buffer(
+            "mocap character indices",
+            wgpu::BufferUsages::INDEX | wgpu::BufferUsages::COPY_DST,
+            (character.indices.len() * 4) as u64,
+        );
         let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("mocap character bind group"),
             layout: &layout,
-            entries: &[wgpu::BindGroupEntry { binding: 0, resource: globals.as_entire_binding() }, wgpu::BindGroupEntry { binding: 1, resource: skin.as_entire_binding() }],
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: globals.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: skin.as_entire_binding(),
+                },
+            ],
         });
         queue.write_buffer(&vertex_buffer, 0, bytemuck::cast_slice(&vertices));
         queue.write_buffer(&index_buffer, 0, bytemuck::cast_slice(&character.indices));
-        Some(Self { pipeline, bind_group, globals, skin, vertices: vertex_buffer, indices: index_buffer, index_count: character.indices.len() as u32, base_color: character.base_color, format, targets: None })
+        Some(Self {
+            pipeline,
+            bind_group,
+            globals,
+            skin,
+            vertices: vertex_buffer,
+            indices: index_buffer,
+            index_count: character.indices.len() as u32,
+            base_color: character.base_color,
+            format,
+            targets: None,
+        })
     }
 
     /// The multisampled colour and depth targets for `size`, made again when it changes.
@@ -202,7 +303,11 @@ impl CharacterRenderer {
                 device
                     .create_texture(&wgpu::TextureDescriptor {
                         label: Some(label),
-                        size: wgpu::Extent3d { width: size.0.max(1), height: size.1.max(1), depth_or_array_layers: 1 },
+                        size: wgpu::Extent3d {
+                            width: size.0.max(1),
+                            height: size.1.max(1),
+                            depth_or_array_layers: 1,
+                        },
                         mip_level_count: 1,
                         sample_count: SAMPLES,
                         dimension: wgpu::TextureDimension::D2,
@@ -213,7 +318,11 @@ impl CharacterRenderer {
                     })
                     .create_view(&wgpu::TextureViewDescriptor::default())
             };
-            self.targets = Some(Targets { size, color: make(self.format, "mocap character colour"), depth: make(DEPTH_FORMAT, "mocap character depth") });
+            self.targets = Some(Targets {
+                size,
+                color: make(self.format, "mocap character colour"),
+                depth: make(DEPTH_FORMAT, "mocap character depth"),
+            });
         }
         self.targets.as_ref().expect("just made")
     }
@@ -238,10 +347,16 @@ impl CharacterRenderer {
                 }
             }
             // The key light from the front-left-above of the viewer; the eye direction in the same (world) space.
-            let to_view = Rotation3::from_axis_angle(&Vector3::x_axis(), view.pitch) * Rotation3::from_axis_angle(&Vector3::y_axis(), view.yaw);
+            let to_view = Rotation3::from_axis_angle(&Vector3::x_axis(), view.pitch)
+                * Rotation3::from_axis_angle(&Vector3::y_axis(), view.yaw);
             let toward_eye = to_view.inverse() * Vector3::z();
             let key = to_view.inverse() * Vector3::new(-0.45, 0.8, 0.6).normalize();
-            let globals = Globals { view_proj, key_dir: [key[0], key[1], key[2], 0.0], base: self.base_color, eye_dir: [toward_eye[0], toward_eye[1], toward_eye[2], 0.0] };
+            let globals = Globals {
+                view_proj,
+                key_dir: [key[0], key[1], key[2], 0.0],
+                base: self.base_color,
+                eye_dir: [toward_eye[0], toward_eye[1], toward_eye[2], 0.0],
+            };
             queue.write_buffer(&self.globals, 0, bytemuck::bytes_of(&globals));
             let mut skin = vec![[[0.0f32; 4]; 4]; MAX_JOINTS];
             for (slot, m) in skin.iter_mut().zip(matrices) {
@@ -251,7 +366,9 @@ impl CharacterRenderer {
         }
         self.targets(device, size);
         let targets = self.targets.as_ref().expect("targets");
-        let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("mocap character") });
+        let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+            label: Some("mocap character"),
+        });
         {
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("mocap character"),
@@ -259,11 +376,22 @@ impl CharacterRenderer {
                     view: &targets.color,
                     depth_slice: None,
                     resolve_target: Some(target),
-                    ops: wgpu::Operations { load: wgpu::LoadOp::Clear(wgpu::Color { r: background[0], g: background[1], b: background[2], a: 1.0 }), store: wgpu::StoreOp::Discard },
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(wgpu::Color {
+                            r: background[0],
+                            g: background[1],
+                            b: background[2],
+                            a: 1.0,
+                        }),
+                        store: wgpu::StoreOp::Discard,
+                    },
                 })],
                 depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
                     view: &targets.depth,
-                    depth_ops: Some(wgpu::Operations { load: wgpu::LoadOp::Clear(1.0), store: wgpu::StoreOp::Discard }),
+                    depth_ops: Some(wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(1.0),
+                        store: wgpu::StoreOp::Discard,
+                    }),
                     stencil_ops: None,
                 }),
                 timestamp_writes: None,
@@ -319,18 +447,30 @@ mod tests {
     #[test]
     fn the_posed_character_renders_to_a_texture() {
         let instance = wgpu::Instance::default();
-        let Ok(adapter) = futures::executor::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions::default())) else {
+        let Ok(adapter) = futures::executor::block_on(
+            instance.request_adapter(&wgpu::RequestAdapterOptions::default()),
+        ) else {
             eprintln!("no GPU adapter: skipped");
             return;
         };
-        let Ok((device, queue)) = futures::executor::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default())) else { return };
-        let character = Character::from_glb(include_bytes!("../assets/character.glb")).expect("the character loads");
+        let Ok((device, queue)) =
+            futures::executor::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default()))
+        else {
+            return;
+        };
+        let character = Character::from_glb(include_bytes!("../assets/character.glb"))
+            .expect("the character loads");
         let format = wgpu::TextureFormat::Bgra8Unorm;
-        let mut renderer = CharacterRenderer::new(&device, &queue, format, &character).expect("a renderer");
+        let mut renderer =
+            CharacterRenderer::new(&device, &queue, format, &character).expect("a renderer");
         let (w, h) = (640u32, 800u32);
         let texture = device.create_texture(&wgpu::TextureDescriptor {
             label: Some("test target"),
-            size: wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 },
+            size: wgpu::Extent3d {
+                width: w,
+                height: h,
+                depth_or_array_layers: 1,
+            },
             mip_level_count: 1,
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
@@ -340,23 +480,62 @@ mod tests {
             texture_binding_view_dimension: None,
         });
         let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
-        let pose = character.pose(&BodyPoints::from_coco17(&standing())).expect("a pose");
-        let orbit = View { yaw: 0.45, pitch: 0.2, height_m: 2.6, pivot: [0.0, 0.9, 0.5] };
+        let pose = character
+            .pose(&BodyPoints::from_coco17(&standing()))
+            .expect("a pose");
+        let orbit = View {
+            yaw: 0.45,
+            pitch: 0.2,
+            height_m: 2.6,
+            pivot: [0.0, 0.9, 0.5],
+        };
         let background = [0.1, 0.1, 0.12];
-        let submission = renderer.draw(&device, &queue, (&view, (w, h)), &orbit, background, Some(&pose));
+        let submission = renderer.draw(
+            &device,
+            &queue,
+            (&view, (w, h)),
+            &orbit,
+            background,
+            Some(&pose),
+        );
         let padded = (w * 4).div_ceil(256) * 256;
-        let buffer = device.create_buffer(&wgpu::BufferDescriptor { label: Some("readback"), size: u64::from(padded * h), usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ, mapped_at_creation: false });
-        let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("readback") });
+        let buffer = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("readback"),
+            size: u64::from(padded * h),
+            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+            mapped_at_creation: false,
+        });
+        let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+            label: Some("readback"),
+        });
         encoder.copy_texture_to_buffer(
-            wgpu::TexelCopyTextureInfo { texture: &texture, mip_level: 0, origin: wgpu::Origin3d::ZERO, aspect: wgpu::TextureAspect::All },
-            wgpu::TexelCopyBufferInfo { buffer: &buffer, layout: wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(padded), rows_per_image: Some(h) } },
-            wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 },
+            wgpu::TexelCopyTextureInfo {
+                texture: &texture,
+                mip_level: 0,
+                origin: wgpu::Origin3d::ZERO,
+                aspect: wgpu::TextureAspect::All,
+            },
+            wgpu::TexelCopyBufferInfo {
+                buffer: &buffer,
+                layout: wgpu::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(padded),
+                    rows_per_image: Some(h),
+                },
+            },
+            wgpu::Extent3d {
+                width: w,
+                height: h,
+                depth_or_array_layers: 1,
+            },
         );
         queue.submit(Some(encoder.finish()));
         let _ = submission;
         let slice = buffer.slice(..);
         slice.map_async(wgpu::MapMode::Read, |_| {});
-        device.poll(wgpu::PollType::wait_indefinitely()).expect("the GPU finishes");
+        device
+            .poll(wgpu::PollType::wait_indefinitely())
+            .expect("the GPU finishes");
         let data = slice.get_mapped_range().expect("mapped");
         let mut rgba = Vec::with_capacity((w * h * 4) as usize);
         let mut lit = 0usize;
@@ -364,7 +543,11 @@ mod tests {
             for px in row[..(w * 4) as usize].chunks_exact(4) {
                 // Bgra to rgba.
                 rgba.extend_from_slice(&[px[2], px[1], px[0], 255]);
-                let (b, g, r) = (f32::from(px[0]) / 255.0, f32::from(px[1]) / 255.0, f32::from(px[2]) / 255.0);
+                let (b, g, r) = (
+                    f32::from(px[0]) / 255.0,
+                    f32::from(px[1]) / 255.0,
+                    f32::from(px[2]) / 255.0,
+                );
                 // The background is (0.1, 0.1, 0.12) in linear, written as it is (no sRGB target): compare loosely.
                 if (r - 0.1).abs() + (g - 0.1).abs() + (b - 0.12).abs() > 0.08 {
                     lit += 1;
@@ -375,6 +558,9 @@ mod tests {
             image::save_buffer(path, &rgba, w, h, image::ColorType::Rgba8).expect("saved");
         }
         let share = lit as f32 / (w * h) as f32;
-        assert!(share > 0.03 && share < 0.6, "a character covers part of the frame: {share:.3}");
+        assert!(
+            share > 0.03 && share < 0.6,
+            "a character covers part of the frame: {share:.3}"
+        );
     }
 }

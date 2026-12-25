@@ -87,13 +87,21 @@ fn encode_q16(values: &[f32], out: &mut Vec<u8>) {
     out.push(TAG_Q16);
     let min = values.iter().copied().fold(f32::INFINITY, f32::min);
     let max = values.iter().copied().fold(f32::NEG_INFINITY, f32::max);
-    let (min, max) = if values.is_empty() { (0.0, 0.0) } else { (min, max) };
+    let (min, max) = if values.is_empty() {
+        (0.0, 0.0)
+    } else {
+        (min, max)
+    };
     out.extend_from_slice(&min.to_le_bytes());
     out.extend_from_slice(&max.to_le_bytes());
     let span = max - min;
     let mut previous = 0i64;
     for value in values {
-        let q = if span > 0.0 { ((value - min) / span * 65535.0).round() as i64 } else { 0 };
+        let q = if span > 0.0 {
+            ((value - min) / span * 65535.0).round() as i64
+        } else {
+            0
+        };
         put_varint(out, zigzag(q - previous));
         previous = q;
     }
@@ -137,7 +145,11 @@ fn decode_q16(buf: &[u8], pos: &mut usize, frames: usize) -> Option<Vec<f32>> {
     for _ in 0..frames {
         previous += unzigzag(get_varint(buf, pos)?);
         let q = u16::try_from(previous).ok()?;
-        out.push(if span > 0.0 { min + f32::from(q) / 65535.0 * span } else { min });
+        out.push(if span > 0.0 {
+            min + f32::from(q) / 65535.0 * span
+        } else {
+            min
+        });
     }
     Some(out)
 }
