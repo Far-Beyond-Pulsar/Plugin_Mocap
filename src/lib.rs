@@ -13,6 +13,9 @@
 // The descriptor and the build: linking the root installs the plugin.
 pulsar_plugins::installed!("pulsar-plugin.toml", build);
 
+// This root's text (`locales/`).
+rust_i18n::i18n!("locales", fallback = "en");
+
 /// Everything the plugin registers.
 pub fn build(p: &mut pulsar_plugins::PluginBuilder) {
     // The icon the editor shows beside this plugin (Extensions window).
@@ -21,6 +24,8 @@ pub fn build(p: &mut pulsar_plugins::PluginBuilder) {
         format: pulsar_plugins::IconFormat::Png,
         bytes: include_bytes!("../icon.png"),
     });
+    // The settings' text, translated where shown (`locales/`).
+    pulsar_plugins::translations!(p);
     // ── Settings ────────────────────────────────────────────────────────────
     // The project's `mocap` settings (smoothing, recording, sources).
     p.add(pulsar_settings::project::ProjectSettingsRegistration {

@@ -232,3 +232,9 @@ Mocap.View.Skeleton: 骨骼
 Mocap.View.Mirror: 镜像
 Mocap.View.NoCamera: 没有正在运行的摄像机。请在“来源”中添加，或启动一个姿态来源。
 Mocap.Panel.Camera: 摄像机
+Mocap.Wand.Status.Learning: "正在学习画面"
+Mocap.Wand.Status.NoPoint: "没有新的亮点：请在画面内挥动光源"
+Mocap.Wand.Status.TooMuch: "光线变化过多：保持房间稳定，只移动光源"
+Mocap.Wand.Status.Several: "有多个亮点在移动：请遮住其他亮点"
+Mocap.Wand.Status.TooDim: "亮点太暗"
+Mocap.Wand.Status.Seeing: "已看到光源"

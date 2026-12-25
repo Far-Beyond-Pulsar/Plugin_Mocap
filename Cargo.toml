@@ -27,6 +27,8 @@ mocap_editor = { path = "editor" }
 pulsar_settings = { workspace = true }
 mocap_capture = { path = "capture" }
 mocap_format = { path = "format" }
+# The root's own text (`locales/`).
+rust-i18n = { workspace = true }
 
 [lints]
 workspace = true

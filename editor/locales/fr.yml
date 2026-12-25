@@ -232,3 +232,9 @@ Mocap.View.Skeleton: Squelette
 Mocap.View.Mirror: Miroir
 Mocap.View.NoCamera: Aucune caméra active. Ajoutez-en une dans Sources ou démarrez une source de pose.
 Mocap.Panel.Camera: Caméra
+Mocap.Wand.Status.Learning: "apprentissage de l'image"
+Mocap.Wand.Status.NoPoint: "aucun nouveau point lumineux : agitez la lumière dans le champ"
+Mocap.Wand.Status.TooMuch: "trop de lumière a changé : gardez la pièce stable, seule la lumière doit bouger"
+Mocap.Wand.Status.Several: "plusieurs points lumineux bougent : masquez les autres"
+Mocap.Wand.Status.TooDim: "le point lumineux est trop faible"
+Mocap.Wand.Status.Seeing: "lumière détectée"

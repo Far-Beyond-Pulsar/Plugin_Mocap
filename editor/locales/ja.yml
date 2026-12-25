@@ -232,3 +232,9 @@ Mocap.View.Skeleton: スケルトン
 Mocap.View.Mirror: ミラー
 Mocap.View.NoCamera: 動作中のカメラがありません。「ソース」で追加するか、ポーズソースを開始してください。
 Mocap.Panel.Camera: カメラ
+Mocap.Wand.Status.Learning: "映像を学習中"
+Mocap.Wand.Status.NoPoint: "新しい明るい点がありません: 画面内で光を振ってください"
+Mocap.Wand.Status.TooMuch: "光の変化が多すぎます: 部屋は静かに、光だけを動かしてください"
+Mocap.Wand.Status.Several: "複数の明るい点が動いています: 他を覆ってください"
+Mocap.Wand.Status.TooDim: "明るい点が暗すぎます"
+Mocap.Wand.Status.Seeing: "光を検出中"

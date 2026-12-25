@@ -241,7 +241,12 @@ fn wand_guiding(model: &Entity<SessionModel>, cx: &App) -> Div {
                         .child(div().flex_shrink_0().child(t!("Mocap.Wand.Moments", count = seen).to_string()))
                         .child(div().flex_shrink_0().text_color(color).child(t!("Mocap.Wand.OfImage", percent = format!("{:.0}", coverage * 100.0)).to_string())),
                 )
-                .child(div().text_xs().text_color(status_color).child(status))
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(status_color)
+                        .child(wand_status(status)),
+                )
         })
         .collect();
     section(t!("Mocap.Section.Wave").to_string(), cx)
@@ -490,4 +495,20 @@ impl Render for SetupPanel {
         };
         column.child(self.clocks_section(cx)).child(self.pose_section(cx))
     }
+}
+
+/// The wand tracker's fixed English status, in the current language.
+fn wand_status(status: &str) -> String {
+    let key = match status {
+        "learning the picture" => "Mocap.Wand.Status.Learning",
+        "no new bright point: wave the light in view" => "Mocap.Wand.Status.NoPoint",
+        "too much light changed: keep the room steady, only the light should move" => {
+            "Mocap.Wand.Status.TooMuch"
+        }
+        "more than one bright point is moving: cover the others" => "Mocap.Wand.Status.Several",
+        "the bright point is too dim" => "Mocap.Wand.Status.TooDim",
+        "seeing the light" => "Mocap.Wand.Status.Seeing",
+        other => return other.to_owned(),
+    };
+    t!(key).into_owned()
 }

@@ -232,3 +232,9 @@ Mocap.View.Skeleton: Skeleton
 Mocap.View.Mirror: Mirror
 Mocap.View.NoCamera: No camera running. Add one in Sources, or start a pose source.
 Mocap.Panel.Camera: Camera
+Mocap.Wand.Status.Learning: "learning the picture"
+Mocap.Wand.Status.NoPoint: "no new bright point: wave the light in view"
+Mocap.Wand.Status.TooMuch: "too much light changed: keep the room steady, only the light should move"
+Mocap.Wand.Status.Several: "more than one bright point is moving: cover the others"
+Mocap.Wand.Status.TooDim: "the bright point is too dim"
+Mocap.Wand.Status.Seeing: "seeing the light"
