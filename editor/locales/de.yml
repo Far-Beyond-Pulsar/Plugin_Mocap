@@ -232,3 +232,9 @@ Mocap.View.Skeleton: Skelett
 Mocap.View.Mirror: Spiegeln
 Mocap.View.NoCamera: Keine Kamera läuft. Unter „Quellen“ eine hinzufügen oder eine Posenquelle starten.
 Mocap.Panel.Camera: Kamera
+Mocap.Wand.Status.Learning: "Bild wird gelernt"
+Mocap.Wand.Status.NoPoint: "kein neuer heller Punkt: das Licht im Bild schwenken"
+Mocap.Wand.Status.TooMuch: "zu viel Licht hat sich geändert: nur das Licht darf sich bewegen"
+Mocap.Wand.Status.Several: "mehr als ein heller Punkt bewegt sich: die anderen abdecken"
+Mocap.Wand.Status.TooDim: "der helle Punkt ist zu schwach"
+Mocap.Wand.Status.Seeing: "Licht erkannt"

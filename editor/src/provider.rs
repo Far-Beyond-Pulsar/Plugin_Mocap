@@ -32,7 +32,7 @@ impl BuiltinEditorProvider for MocapBuiltinProvider {
         vec![FileTypeDefinition {
             id: FileTypeId::new(mocap_format::EXTENSION),
             extension: mocap_format::EXTENSION.to_owned(),
-            display_name: "Motion Capture Take".to_owned(),
+            display_name: "Motion Capture Take".to_string(),
             icon: ui::IconName::VideoCamera,
             color: gpui::rgb(0xE5484D).into(),
             structure: FileStructure::Standalone,
@@ -48,7 +48,7 @@ impl BuiltinEditorProvider for MocapBuiltinProvider {
     fn editors(&self) -> Vec<EditorMetadata> {
         vec![EditorMetadata {
             id: EditorId::new(EDITOR_ID),
-            display_name: "Mocap Editor".into(),
+            display_name: "Mocap Editor".to_string(),
             supported_file_types: vec![FileTypeId::new(mocap_format::EXTENSION)],
         }]
     }

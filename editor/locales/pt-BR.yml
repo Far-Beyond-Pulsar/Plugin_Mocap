@@ -232,3 +232,9 @@ Mocap.View.Skeleton: Esqueleto
 Mocap.View.Mirror: Espelhar
 Mocap.View.NoCamera: Nenhuma câmera ativa. Adicione uma em Fontes ou inicie uma fonte de pose.
 Mocap.Panel.Camera: Câmera
+Mocap.Wand.Status.Learning: "aprendendo a imagem"
+Mocap.Wand.Status.NoPoint: "nenhum novo ponto brilhante: agite a luz à vista"
+Mocap.Wand.Status.TooMuch: "muita luz mudou: mantenha a sala estável, só a luz deve se mover"
+Mocap.Wand.Status.Several: "mais de um ponto brilhante está se movendo: cubra os outros"
+Mocap.Wand.Status.TooDim: "o ponto brilhante está fraco demais"
+Mocap.Wand.Status.Seeing: "vendo a luz"
