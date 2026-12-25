@@ -13,7 +13,9 @@
 //! The metric scale rests on the priors, so it is only as good as the subject is
 //! close to them: set `body_scale` (height / 1.75 m) when it is known.
 
-use crate::epipolar::{essential_8pt, essential_ransac, recover_pose, rotation_from_vector, sampson, triangulate, Rng};
+use crate::epipolar::{
+    essential_8pt, essential_ransac, recover_pose, rotation_from_vector, sampson, triangulate, Rng,
+};
 use mocap_format::CameraCalibration;
 use nalgebra::{DMatrix, DVector, Matrix3, Vector3};
 
@@ -39,7 +41,9 @@ const LINK_QUALITY: f64 = 1.1;
 const MIN_SHARED: usize = 2;
 /// How much a keypoint's position is trusted (a webcam detector is steadier on the torso
 /// than on the hands and feet), COCO order.
-pub(crate) const RELIABILITY: [f64; KEYPOINTS] = [0.8, 0.5, 0.5, 0.5, 0.5, 1.0, 1.0, 0.7, 0.7, 0.5, 0.5, 1.0, 1.0, 0.7, 0.7, 0.5, 0.5];
+pub(crate) const RELIABILITY: [f64; KEYPOINTS] = [
+    0.8, 0.5, 0.5, 0.5, 0.5, 1.0, 1.0, 0.7, 0.7, 0.5, 0.5, 1.0, 1.0, 0.7, 0.7, 0.5, 0.5,
+];
 /// Pixel error beyond which an observation counts for less and less (robust loss).
 const ROBUST_PX: f64 = 4.0;
 /// Epipolar (Sampson) error, in pixels, under which a correspondence is an inlier.
@@ -77,8 +81,13 @@ pub enum CalibrationError {
     #[error("only {have} usable samples of {need}: keep moving where all cameras can see you")]
     TooFewSamples { have: usize, need: usize },
     #[error("cameras {cameras:?} could not be tied to the others. {detail}")]
-    Unplaced { cameras: Vec<String>, detail: String },
-    #[error("the poses are degenerate (too little motion or depth): turn, step and raise your arms")]
+    Unplaced {
+        cameras: Vec<String>,
+        detail: String,
+    },
+    #[error(
+        "the poses are degenerate (too little motion or depth): turn, step and raise your arms"
+    )]
     Degenerate,
     #[error("{a} and {b} share no connected pair of keypoints (a bone such as shoulder and elbow, or hip and knee), so the subject's size, and with it the scale, cannot be measured: make sure some bone is seen by both")]
     NoSharedBone { a: String, b: String },
@@ -131,12 +140,20 @@ impl CameraModel {
     pub fn project(&self, world: Vector3<f64>) -> Option<[f64; 2]> {
         let x = self.rotation * world + self.translation;
         let (cx, cy) = self.centre();
-        (x[2] > 1e-3).then(|| [cx + self.focal_px * x[0] / x[2], cy + self.focal_px * x[1] / x[2]])
+        (x[2] > 1e-3).then(|| {
+            [
+                cx + self.focal_px * x[0] / x[2],
+                cy + self.focal_px * x[1] / x[2],
+            ]
+        })
     }
 
     pub(crate) fn normalise(&self, p: [f32; 3]) -> [f64; 2] {
         let (cx, cy) = self.centre();
-        self.undistort([(f64::from(p[0]) * f64::from(self.width) - cx) / self.focal_px, (f64::from(p[1]) * f64::from(self.height) - cy) / self.focal_px])
+        self.undistort([
+            (f64::from(p[0]) * f64::from(self.width) - cx) / self.focal_px,
+            (f64::from(p[1]) * f64::from(self.height) - cy) / self.focal_px,
+        ])
     }
 
     /// Normalised coordinates with the lens distortion removed (a few fixed-point steps).
@@ -186,8 +203,22 @@ impl CameraModel {
             width: self.width,
             height: self.height,
             focal_px: self.focal_px,
-            rotation: [r[(0, 0)], r[(0, 1)], r[(0, 2)], r[(1, 0)], r[(1, 1)], r[(1, 2)], r[(2, 0)], r[(2, 1)], r[(2, 2)]],
-            translation: [self.translation[0], self.translation[1], self.translation[2]],
+            rotation: [
+                r[(0, 0)],
+                r[(0, 1)],
+                r[(0, 2)],
+                r[(1, 0)],
+                r[(1, 1)],
+                r[(1, 2)],
+                r[(2, 0)],
+                r[(2, 1)],
+                r[(2, 2)],
+            ],
+            translation: [
+                self.translation[0],
+                self.translation[1],
+                self.translation[2],
+            ],
             k1: self.k1,
             k2: self.k2,
         }
@@ -235,22 +266,39 @@ pub(crate) fn good(p: &[f32; 3]) -> bool {
 /// Triangulates one keypoint from `(camera index, observation)` views, dropping
 /// the worst view when three or more disagree. Returns the point and its RMS
 /// reprojection error in pixels.
-fn triangulate_point(cams: &[CameraModel], views: &[(usize, [f32; 3])], keypoint: usize) -> Option<(Vector3<f64>, f64)> {
+fn triangulate_point(
+    cams: &[CameraModel],
+    views: &[(usize, [f32; 3])],
+    keypoint: usize,
+) -> Option<(Vector3<f64>, f64)> {
     let mut used: Vec<(usize, [f32; 3])> = views.iter().copied().filter(|(_, p)| good(p)).collect();
     loop {
         let input: Vec<_> = used
             .iter()
-            .map(|(c, p)| (&cams[*c].rotation, &cams[*c].translation, cams[*c].normalise(*p), f64::from(p[2]) * RELIABILITY[keypoint.min(KEYPOINTS - 1)]))
+            .map(|(c, p)| {
+                (
+                    &cams[*c].rotation,
+                    &cams[*c].translation,
+                    cams[*c].normalise(*p),
+                    f64::from(p[2]) * RELIABILITY[keypoint.min(KEYPOINTS - 1)],
+                )
+            })
             .collect();
         let x = triangulate(&input)?;
         let errors: Vec<f64> = used
             .iter()
             .map(|(c, p)| {
                 let o = cams[*c].pixel(*p);
-                cams[*c].project(x).map_or(1e6, |q| ((q[0] - o[0]).powi(2) + (q[1] - o[1]).powi(2)).sqrt())
+                cams[*c].project(x).map_or(1e6, |q| {
+                    ((q[0] - o[0]).powi(2) + (q[1] - o[1]).powi(2)).sqrt()
+                })
             })
             .collect();
-        let (worst, max) = errors.iter().copied().enumerate().max_by(|a, b| a.1.total_cmp(&b.1))?;
+        let (worst, max) = errors
+            .iter()
+            .copied()
+            .enumerate()
+            .max_by(|a, b| a.1.total_cmp(&b.1))?;
         if used.len() >= 3 && max > 12.0 {
             used.remove(worst);
             continue;
@@ -263,7 +311,14 @@ fn triangulate_point(cams: &[CameraModel], views: &[(usize, [f32; 3])], keypoint
 impl CameraRig {
     /// A rig of already-known cameras (for example from a take's stored calibration).
     pub fn from_cameras(cameras: Vec<CameraModel>) -> Self {
-        Self { per_camera_rms: vec![0.0; cameras.len()], cameras, rms_px: 0.0, samples: 0, parallax_deg: 90.0, notes: Vec::new() }
+        Self {
+            per_camera_rms: vec![0.0; cameras.len()],
+            cameras,
+            rms_px: 0.0,
+            samples: 0,
+            parallax_deg: 90.0,
+            notes: Vec::new(),
+        }
     }
 
     /// Triangulates the 17 keypoints of one frame: `views[i]` is camera `i`'s
@@ -272,8 +327,14 @@ impl CameraRig {
     pub fn triangulate_frame(&self, views: &[Option<&[[f32; 3]]>]) -> Vec<[f32; 4]> {
         (0..KEYPOINTS)
             .map(|k| {
-                let seen: Vec<(usize, [f32; 3])> = views.iter().enumerate().filter_map(|(c, v)| (*v).and_then(|v| v.get(k)).map(|p| (c, *p))).collect();
-                triangulate_point(&self.cameras, &seen, k).map_or([f32::NAN; 4], |(x, err)| [x[0] as f32, x[1] as f32, x[2] as f32, err as f32])
+                let seen: Vec<(usize, [f32; 3])> = views
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(c, v)| (*v).and_then(|v| v.get(k)).map(|p| (c, *p)))
+                    .collect();
+                triangulate_point(&self.cameras, &seen, k).map_or([f32::NAN; 4], |(x, err)| {
+                    [x[0] as f32, x[1] as f32, x[2] as f32, err as f32]
+                })
             })
             .collect()
     }
@@ -294,7 +355,12 @@ impl Calibrator {
     /// A calibrator for `cameras` (index = position in every sample).
     pub fn new(cameras: Vec<CameraSpec>) -> Self {
         let last = vec![None; cameras.len()];
-        Self { cameras, samples: Vec::new(), tags: Vec::new(), last }
+        Self {
+            cameras,
+            samples: Vec::new(),
+            tags: Vec::new(),
+            last,
+        }
     }
 
     /// Samples collected so far.
@@ -326,7 +392,13 @@ impl Calibrator {
         }
         // A sample links the cameras when some pair of them sees at least a handful of the same
         // keypoints; no camera has to see the whole body.
-        let seen: Vec<Option<Keypoints>> = views.iter().map(|v| v.filter(|k| k.iter().filter(|p| good(p)).count() >= MIN_SHARED).map(<[_]>::to_vec)).collect();
+        let seen: Vec<Option<Keypoints>> = views
+            .iter()
+            .map(|v| {
+                v.filter(|k| k.iter().filter(|p| good(p)).count() >= MIN_SHARED)
+                    .map(<[_]>::to_vec)
+            })
+            .collect();
         if !Self::links(&seen) {
             return false;
         }
@@ -337,11 +409,18 @@ impl Calibrator {
             .zip(&self.last)
             .filter_map(|(now, before)| {
                 let (now, before) = (now.as_ref()?, before.as_ref()?);
-                let d: Vec<f32> = now.iter().zip(before).filter(|(a, b)| good(a) && good(b)).map(|(a, b)| ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2)).sqrt()).collect();
+                let d: Vec<f32> = now
+                    .iter()
+                    .zip(before)
+                    .filter(|(a, b)| good(a) && good(b))
+                    .map(|(a, b)| ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2)).sqrt())
+                    .collect();
                 (!d.is_empty()).then(|| d.iter().sum::<f32>() / d.len() as f32)
             })
             .collect();
-        if self.last.iter().any(Option::is_some) && (moves.is_empty() || moves.iter().sum::<f32>() / (moves.len() as f32) < MIN_MOTION) {
+        if self.last.iter().any(Option::is_some)
+            && (moves.is_empty() || moves.iter().sum::<f32>() / (moves.len() as f32) < MIN_MOTION)
+        {
             return false;
         }
         for (slot, now) in self.last.iter_mut().zip(&seen) {
@@ -359,8 +438,15 @@ impl Calibrator {
         views.iter().enumerate().any(|(i, a)| {
             views.iter().skip(i + 1).any(|b| match (a, b) {
                 (Some(a), Some(b)) => {
-                    let shared: Vec<usize> = (0..a.len().min(b.len())).filter(|&k| good(&a[k]) && good(&b[k])).collect();
-                    shared.len() >= 2 && shared.iter().map(|&k| RELIABILITY[k.min(KEYPOINTS - 1)]).sum::<f64>() >= LINK_QUALITY
+                    let shared: Vec<usize> = (0..a.len().min(b.len()))
+                        .filter(|&k| good(&a[k]) && good(&b[k]))
+                        .collect();
+                    shared.len() >= 2
+                        && shared
+                            .iter()
+                            .map(|&k| RELIABILITY[k.min(KEYPOINTS - 1)])
+                            .sum::<f64>()
+                            >= LINK_QUALITY
                 }
                 _ => false,
             })
@@ -388,10 +474,17 @@ impl Calibrator {
     }
 
     /// Correspondences between cameras `i` and `j`: normalised points and `(sample, keypoint)`.
-    fn pair(&self, cams: &[CameraModel], i: usize, j: usize) -> (Vec<[f64; 2]>, Vec<[f64; 2]>, Vec<(usize, usize)>) {
+    fn pair(
+        &self,
+        cams: &[CameraModel],
+        i: usize,
+        j: usize,
+    ) -> (Vec<[f64; 2]>, Vec<[f64; 2]>, Vec<(usize, usize)>) {
         let (mut a, mut b, mut at) = (Vec::new(), Vec::new(), Vec::new());
         for (s, sample) in self.samples.iter().enumerate() {
-            let (Some(pi), Some(pj)) = (&sample[i], &sample[j]) else { continue };
+            let (Some(pi), Some(pj)) = (&sample[i], &sample[j]) else {
+                continue;
+            };
             for k in 0..KEYPOINTS.min(pi.len()).min(pj.len()) {
                 if good(&pi[k]) && good(&pj[k]) {
                     a.push(cams[i].normalise(pi[k]));
@@ -413,7 +506,9 @@ impl Calibrator {
                 Err(CalibrationError::PoorFit { rms, worst })
             }
             Err(CalibrationError::Unplaced { cameras, detail }) => {
-                let detail = self.blame(body_scale).map_or(detail.clone(), |b| format!("{detail} {b}"));
+                let detail = self
+                    .blame(body_scale)
+                    .map_or(detail.clone(), |b| format!("{detail} {b}"));
                 Err(CalibrationError::Unplaced { cameras, detail })
             }
             other => other,
@@ -435,7 +530,12 @@ impl Calibrator {
             }
         }
         let last = vec![None; cameras.len()];
-        Calibrator { cameras, samples, tags, last }
+        Calibrator {
+            cameras,
+            samples,
+            tags,
+            last,
+        }
     }
 
     /// Which camera does not agree with the others: the one whose removal lets the rest
@@ -464,7 +564,10 @@ impl Calibrator {
             return Err(CalibrationError::TooFewCameras);
         }
         if self.samples.len() < MIN_SAMPLES {
-            return Err(CalibrationError::TooFewSamples { have: self.samples.len(), need: MIN_SAMPLES });
+            return Err(CalibrationError::TooFewSamples {
+                have: self.samples.len(),
+                need: MIN_SAMPLES,
+            });
         }
         let mut cams = self.models();
         let mut placed = vec![false; cams.len()];
@@ -482,12 +585,20 @@ impl Calibrator {
                 }
             }
         }
-        let missing: Vec<String> = cams.iter().zip(&placed).filter(|(_, p)| !**p).map(|(c, _)| c.id.clone()).collect();
+        let missing: Vec<String> = cams
+            .iter()
+            .zip(&placed)
+            .filter(|(_, p)| !**p)
+            .map(|(c, _)| c.id.clone())
+            .collect();
         if !missing.is_empty() {
             // The most useful reason: no bone shared, if that is what stopped a pair.
             return Err(match last {
                 Some(e @ CalibrationError::NoSharedBone { .. }) => e,
-                _ => CalibrationError::Unplaced { detail: self.explain_unplaced(&missing, last), cameras: missing },
+                _ => CalibrationError::Unplaced {
+                    detail: self.explain_unplaced(&missing, last),
+                    cameras: missing,
+                },
             });
         }
         self.refine(&mut cams, body_scale);
@@ -503,19 +614,39 @@ impl Calibrator {
         }
         // A camera that does not agree with the rest can hide inside a good global average.
         let per: Vec<f64> = (0..cams.len()).map(|c| self.camera_rms(&cams, c)).collect();
-        if let Some((c, r)) = per.iter().copied().enumerate().find(|&(_, r)| r > MAX_CAMERA_RMS_PX) {
-            return Err(CalibrationError::PoorFit { rms, worst: format!(". {} fits poorly on its own ({r:.1} px)", cams[c].id) });
+        if let Some((c, r)) = per
+            .iter()
+            .copied()
+            .enumerate()
+            .find(|&(_, r)| r > MAX_CAMERA_RMS_PX)
+        {
+            return Err(CalibrationError::PoorFit {
+                rms,
+                worst: format!(". {} fits poorly on its own ({r:.1} px)", cams[c].id),
+            });
         }
         let parallax = self.parallax(&cams, &self.triangulate_all(&cams));
         if parallax < MIN_PARALLAX_DEG {
             return Err(CalibrationError::NarrowBaseline { degrees: parallax });
         }
         let per_camera_rms = (0..cams.len()).map(|c| self.camera_rms(&cams, c)).collect();
-        Ok(CameraRig { cameras: cams, rms_px: rms, samples: self.samples.len(), per_camera_rms, parallax_deg: parallax, notes })
+        Ok(CameraRig {
+            cameras: cams,
+            rms_px: rms,
+            samples: self.samples.len(),
+            per_camera_rms,
+            parallax_deg: parallax,
+            notes,
+        })
     }
 
     /// The (placed, unplaced) pair with the most shared keypoints.
-    fn next_pair(&self, cams: &[CameraModel], placed: &[bool], blocked: &[(usize, usize)]) -> Option<(usize, usize)> {
+    fn next_pair(
+        &self,
+        cams: &[CameraModel],
+        placed: &[bool],
+        blocked: &[(usize, usize)],
+    ) -> Option<(usize, usize)> {
         let mut best: Option<(usize, usize, usize)> = None;
         for i in (0..cams.len()).filter(|&i| placed[i]) {
             for j in (0..cams.len()).filter(|&j| !placed[j] && !blocked.contains(&(i, j))) {
@@ -539,9 +670,14 @@ impl Calibrator {
         threshold: f64,
         rng: &mut Rng,
     ) -> Option<(crate::epipolar::RelativePose, Vec<bool>, usize)> {
-        let fits = |e: &nalgebra::Matrix3<f64>| (0..a.len()).map(|n| sampson(e, a[n], b[n]) < threshold).collect::<Vec<bool>>();
+        let fits = |e: &nalgebra::Matrix3<f64>| {
+            (0..a.len())
+                .map(|n| sampson(e, a[n], b[n]) < threshold)
+                .collect::<Vec<bool>>()
+        };
         let mut proposals: Vec<nalgebra::Matrix3<f64>> = Vec::new();
-        let subset: Option<(Vec<[f64; 2]>, Vec<[f64; 2]>)> = (strong.len() >= MIN_CORRESPONDENCES).then(|| strong.iter().map(|&n| (a[n], b[n])).unzip());
+        let subset: Option<(Vec<[f64; 2]>, Vec<[f64; 2]>)> = (strong.len() >= MIN_CORRESPONDENCES)
+            .then(|| strong.iter().map(|&n| (a[n], b[n])).unzip());
         if let Some((sa, sb)) = &subset {
             proposals.extend(essential_ransac(sa, sb, threshold, 800, rng).map(|(e, _)| e));
         }
@@ -549,10 +685,15 @@ impl Calibrator {
         let mut best: Option<(usize, crate::epipolar::RelativePose, Vec<bool>, usize)> = None;
         for e0 in proposals {
             let first = fits(&e0);
-            let (ia, ib): (Vec<[f64; 2]>, Vec<[f64; 2]>) = (0..a.len()).filter(|&n| first[n]).map(|n| (a[n], b[n])).unzip();
+            let (ia, ib): (Vec<[f64; 2]>, Vec<[f64; 2]>) = (0..a.len())
+                .filter(|&n| first[n])
+                .map(|n| (a[n], b[n]))
+                .unzip();
             let e = essential_8pt(&ia, &ib).unwrap_or(e0);
             let inliers = fits(&e);
-            let Some((pose, front)) = recover_pose(&e, a, b, &inliers) else { continue };
+            let Some((pose, front)) = recover_pose(&e, a, b, &inliers) else {
+                continue;
+            };
             let total = inliers.iter().filter(|x| **x).count();
             if total < MIN_CORRESPONDENCES / 2 || front * 10 < total * 8 {
                 continue;
@@ -565,30 +706,48 @@ impl Calibrator {
     }
 
     /// Finds camera `j`'s pose from placed camera `i`.
-    fn place(&self, cams: &mut [CameraModel], i: usize, j: usize, body_scale: f64) -> Result<(), CalibrationError> {
+    fn place(
+        &self,
+        cams: &mut [CameraModel],
+        i: usize,
+        j: usize,
+        body_scale: f64,
+    ) -> Result<(), CalibrationError> {
         let (a, b, at) = self.pair(cams, i, j);
         let threshold = RANSAC_PX / cams[i].focal_px.min(cams[j].focal_px);
         let mut rng = Rng::new(0x5EED + (i * 31 + j) as u64);
-        let strong: Vec<usize> = (0..at.len()).filter(|&n| RELIABILITY[at[n].1.min(KEYPOINTS - 1)] >= 0.7).collect();
-        let (pose, inliers, front) = self.verified_geometry(&a, &b, &strong, threshold, &mut rng).ok_or(CalibrationError::Degenerate)?;
+        let strong: Vec<usize> = (0..at.len())
+            .filter(|&n| RELIABILITY[at[n].1.min(KEYPOINTS - 1)] >= 0.7)
+            .collect();
+        let (pose, inliers, front) = self
+            .verified_geometry(&a, &b, &strong, threshold, &mut rng)
+            .ok_or(CalibrationError::Degenerate)?;
         let count = inliers.iter().filter(|x| **x).count();
         if count < MIN_CORRESPONDENCES / 2 || front * 10 < count * 7 {
             return Err(CalibrationError::Degenerate);
         }
         // Triangulate the inliers with unit baseline in camera i's frame, to scale from body size.
         let id = (Matrix3::<f64>::identity(), Vector3::<f64>::zeros());
-        let mut per_sample: Vec<[Option<Vector3<f64>>; KEYPOINTS]> = vec![[None; KEYPOINTS]; self.samples.len()];
+        let mut per_sample: Vec<[Option<Vector3<f64>>; KEYPOINTS]> =
+            vec![[None; KEYPOINTS]; self.samples.len()];
         for (n, &(s, k)) in at.iter().enumerate().filter(|(n, _)| inliers[*n]) {
-            per_sample[s][k] = triangulate(&[(&id.0, &id.1, a[n], 1.0), (&pose.r, &pose.t, b[n], 1.0)]);
+            per_sample[s][k] =
+                triangulate(&[(&id.0, &id.1, a[n], 1.0), (&pose.r, &pose.t, b[n], 1.0)]);
         }
         let scale = prior_scale(&per_sample, body_scale).ok_or_else(|| {
             // Only when the two cameras share no connected pair of keypoints at all is the missing
             // bone the reason; if they share bones but the geometry was too weak, it is degenerate.
             let shared: Vec<usize> = at.iter().map(|&(_, k)| k).collect();
-            if BONES.iter().any(|&(p, q, _)| shared.contains(&p) && shared.contains(&q)) {
+            if BONES
+                .iter()
+                .any(|&(p, q, _)| shared.contains(&p) && shared.contains(&q))
+            {
                 CalibrationError::Degenerate
             } else {
-                CalibrationError::NoSharedBone { a: cams[i].id.clone(), b: cams[j].id.clone() }
+                CalibrationError::NoSharedBone {
+                    a: cams[i].id.clone(),
+                    b: cams[j].id.clone(),
+                }
             }
         })?;
         let (ri, ti) = (cams[i].rotation, cams[i].translation);
@@ -602,7 +761,11 @@ impl Calibrator {
             .iter()
             .map(|sample| {
                 std::array::from_fn(|k| {
-                    let views: Vec<(usize, [f32; 3])> = sample.iter().enumerate().filter_map(|(c, v)| v.as_ref().and_then(|v| v.get(k)).map(|p| (c, *p))).collect();
+                    let views: Vec<(usize, [f32; 3])> = sample
+                        .iter()
+                        .enumerate()
+                        .filter_map(|(c, v)| v.as_ref().and_then(|v| v.get(k)).map(|p| (c, *p)))
+                        .collect();
                     triangulate_point(cams, &views, k).map(|(x, _)| x)
                 })
             })
@@ -626,7 +789,12 @@ impl Calibrator {
     }
 
     /// Residuals (pixels, weighted) of camera `c` against fixed 3D points.
-    fn residuals(&self, cam: &CameraModel, c: usize, points: &[[Option<Vector3<f64>>; KEYPOINTS]]) -> Vec<f64> {
+    fn residuals(
+        &self,
+        cam: &CameraModel,
+        c: usize,
+        points: &[[Option<Vector3<f64>>; KEYPOINTS]],
+    ) -> Vec<f64> {
         let mut out = Vec::new();
         for (s, sample) in self.samples.iter().enumerate() {
             let Some(view) = &sample[c] else { continue };
@@ -651,7 +819,12 @@ impl Calibrator {
 
     /// Levenberg-Marquardt on one camera's rotation, translation (not the
     /// reference camera's) and focal length.
-    fn refine_camera(&self, cams: &mut [CameraModel], c: usize, points: &[[Option<Vector3<f64>>; KEYPOINTS]]) {
+    fn refine_camera(
+        &self,
+        cams: &mut [CameraModel],
+        c: usize,
+        points: &[[Option<Vector3<f64>>; KEYPOINTS]],
+    ) {
         let free: Vec<usize> = if c == 0 { vec![6] } else { (0..7).collect() };
         let apply = |base: &CameraModel, p: &[f64; 7]| {
             let mut m = base.clone();
@@ -685,7 +858,9 @@ impl Calibrator {
             for d in 0..jtj.nrows() {
                 jtj[(d, d)] *= 1.0 + lambda;
             }
-            let Some(step) = jtj.lu().solve(&(-jtr)) else { return };
+            let Some(step) = jtj.lu().solve(&(-jtr)) else {
+                return;
+            };
             let mut delta = [0.0; 7];
             for (col, &p) in free.iter().enumerate() {
                 delta[p] = step[col];
@@ -750,15 +925,30 @@ impl Calibrator {
                 .iter()
                 .filter_map(|s| {
                     let (a, b) = (s[i].as_ref()?.get(k)?, s[j].as_ref()?.get(k)?);
-                    (good(a) && good(b)).then(|| [f64::from(a[0]) * f64::from(self.cameras[i].width), f64::from(a[1]) * f64::from(self.cameras[i].height)])
+                    (good(a) && good(b)).then(|| {
+                        [
+                            f64::from(a[0]) * f64::from(self.cameras[i].width),
+                            f64::from(a[1]) * f64::from(self.cameras[i].height),
+                        ]
+                    })
                 })
                 .collect();
             if seen.len() < 5 {
                 continue;
             }
             let n = seen.len() as f64;
-            let (mx, my) = (seen.iter().map(|p| p[0]).sum::<f64>() / n, seen.iter().map(|p| p[1]).sum::<f64>() / n);
-            spreads.push((seen.iter().map(|p| (p[0] - mx).powi(2) + (p[1] - my).powi(2)).sum::<f64>() / n).sqrt());
+            let (mx, my) = (
+                seen.iter().map(|p| p[0]).sum::<f64>() / n,
+                seen.iter().map(|p| p[1]).sum::<f64>() / n,
+            );
+            spreads.push(
+                (seen
+                    .iter()
+                    .map(|p| (p[0] - mx).powi(2) + (p[1] - my).powi(2))
+                    .sum::<f64>()
+                    / n)
+                    .sqrt(),
+            );
         }
         median(spreads).unwrap_or(0.0)
     }
@@ -771,15 +961,28 @@ impl Calibrator {
             for j in i + 1..self.cameras.len() {
                 let mut counts = [0usize; KEYPOINTS];
                 for sample in &self.samples {
-                    let (Some(a), Some(b)) = (&sample[i], &sample[j]) else { continue };
+                    let (Some(a), Some(b)) = (&sample[i], &sample[j]) else {
+                        continue;
+                    };
                     for k in 0..KEYPOINTS.min(a.len()).min(b.len()) {
                         counts[k] += usize::from(good(&a[k]) && good(&b[k]));
                     }
                 }
-                let mut labels: Vec<(&'static str, usize)> = crate::keypoints::COCO17.iter().copied().zip(counts).filter(|(_, n)| *n > 0).collect();
+                let mut labels: Vec<(&'static str, usize)> = crate::keypoints::COCO17
+                    .iter()
+                    .copied()
+                    .zip(counts)
+                    .filter(|(_, n)| *n > 0)
+                    .collect();
                 labels.sort_by_key(|(_, n)| std::cmp::Reverse(*n));
                 let motion_px = self.shared_motion(i, j);
-                out.push(PairReport { a: self.cameras[i].id.clone(), b: self.cameras[j].id.clone(), correspondences: counts.iter().sum(), labels, motion_px });
+                out.push(PairReport {
+                    a: self.cameras[i].id.clone(),
+                    b: self.cameras[j].id.clone(),
+                    correspondences: counts.iter().sum(),
+                    labels,
+                    motion_px,
+                });
             }
         }
         out
@@ -795,7 +998,11 @@ impl Calibrator {
         let points = self.triangulate_all(cams);
         let mut errors = Vec::new();
         for (s, sample) in self.samples.iter().enumerate() {
-            for (c, view) in sample.iter().enumerate().filter(|(c, _)| only.is_none_or(|o| o == *c)) {
+            for (c, view) in sample
+                .iter()
+                .enumerate()
+                .filter(|(c, _)| only.is_none_or(|o| o == *c))
+            {
                 let Some(view) = view else { continue };
                 for (k, obs) in view.iter().enumerate().filter(|(_, p)| good(p)) {
                     let Some(x) = points[s][k] else { continue };
@@ -815,9 +1022,14 @@ impl Calibrator {
         for (s, sample) in self.samples.iter().enumerate() {
             for k in 0..KEYPOINTS {
                 let Some(x) = points[s][k] else { continue };
-                let seeing: Vec<usize> = (0..cams.len()).filter(|&c| sample[c].as_ref().and_then(|v| v.get(k)).is_some_and(good)).collect();
+                let seeing: Vec<usize> = (0..cams.len())
+                    .filter(|&c| sample[c].as_ref().and_then(|v| v.get(k)).is_some_and(good))
+                    .collect();
                 if let [a, b, ..] = seeing[..] {
-                    let (pa, pb) = (Vector3::from_row_slice(&cams[a].position()), Vector3::from_row_slice(&cams[b].position()));
+                    let (pa, pb) = (
+                        Vector3::from_row_slice(&cams[a].position()),
+                        Vector3::from_row_slice(&cams[b].position()),
+                    );
                     let (ra, rb) = ((x - pa).normalize(), (x - pb).normalize());
                     angles.push(ra.dot(&rb).clamp(-1.0, 1.0).acos().to_degrees());
                 }
@@ -885,21 +1097,44 @@ impl Calibrator {
                 .iter()
                 .zip(&self.tags)
                 .filter(|(_, t)| **t == tag.tag())
-                .map(|(s, _)| rig.triangulate_frame(&s.iter().map(|v| v.as_deref()).collect::<Vec<_>>()))
+                .map(|(s, _)| {
+                    rig.triangulate_frame(&s.iter().map(|v| v.as_deref()).collect::<Vec<_>>())
+                })
                 .collect()
         };
-        let at = |f: &[[f32; 4]], k: usize| f.get(k).filter(|p| p[0].is_finite()).map(|p| Vector3::new(f64::from(p[0]), f64::from(p[1]), f64::from(p[2])));
+        let at = |f: &[[f32; 4]], k: usize| {
+            f.get(k)
+                .filter(|p| p[0].is_finite())
+                .map(|p| Vector3::new(f64::from(p[0]), f64::from(p[1]), f64::from(p[2])))
+        };
         let mut checks = Vec::new();
-        for (step, wrist, shoulder, name) in [(crate::Step::RaiseLeftHand, 9, 5, "Left hand reads up"), (crate::Step::RaiseRightHand, 10, 6, "Right hand reads up")] {
-            let lift: Vec<f64> = frames(step).iter().filter_map(|f| Some(at(f, wrist)?[1] - at(f, shoulder)?[1])).collect();
+        for (step, wrist, shoulder, name) in [
+            (crate::Step::RaiseLeftHand, 9, 5, "Left hand reads up"),
+            (crate::Step::RaiseRightHand, 10, 6, "Right hand reads up"),
+        ] {
+            let lift: Vec<f64> = frames(step)
+                .iter()
+                .filter_map(|f| Some(at(f, wrist)?[1] - at(f, shoulder)?[1]))
+                .collect();
             if let Some(m) = median(lift) {
-                checks.push(Check { name, passed: m > 0.2, detail: format!("wrist {:.2} m above the shoulder", m) });
+                checks.push(Check {
+                    name,
+                    passed: m > 0.2,
+                    detail: format!("wrist {:.2} m above the shoulder", m),
+                });
             }
         }
-        let span: Vec<f64> = frames(crate::Step::ArmsOut).iter().filter_map(|f| Some((at(f, 9)? - at(f, 10)?).norm())).collect();
+        let span: Vec<f64> = frames(crate::Step::ArmsOut)
+            .iter()
+            .filter_map(|f| Some((at(f, 9)? - at(f, 10)?).norm()))
+            .collect();
         if let Some(m) = median(span) {
             let expected = 1.48 * body_scale;
-            checks.push(Check { name: "Arm span matches the body", passed: (m / expected - 1.0).abs() < 0.25, detail: format!("{:.2} m, expected about {:.2} m", m, expected) });
+            checks.push(Check {
+                name: "Arm span matches the body",
+                passed: (m / expected - 1.0).abs() < 0.25,
+                detail: format!("{:.2} m, expected about {:.2} m", m, expected),
+            });
         }
         checks
     }
@@ -927,18 +1162,48 @@ fn prior_scale(points: &[[Option<Vector3<f64>>; KEYPOINTS]], body_scale: f64) ->
 
 /// Bones whose far end is above the near end when the subject stands, with how
 /// much each says about "up".
-const UP_CUES: [(usize, usize, f64); 12] = [(9, 7, 0.2), (10, 8, 0.2), (7, 5, 0.2), (8, 6, 0.2), (11, 5, 3.0), (12, 6, 3.0), (13, 11, 1.5), (14, 12, 1.5), (15, 13, 1.0), (16, 14, 1.0), (5, 0, 1.0), (6, 0, 1.0)];
+const UP_CUES: [(usize, usize, f64); 12] = [
+    (9, 7, 0.2),
+    (10, 8, 0.2),
+    (7, 5, 0.2),
+    (8, 6, 0.2),
+    (11, 5, 3.0),
+    (12, 6, 3.0),
+    (13, 11, 1.5),
+    (14, 12, 1.5),
+    (15, 13, 1.0),
+    (16, 14, 1.0),
+    (5, 0, 1.0),
+    (6, 0, 1.0),
+];
 /// Left and right counterparts, with how much each says about "left".
-const LEFT_CUES: [(usize, usize, f64); 6] = [(5, 6, 3.0), (11, 12, 2.0), (3, 4, 1.0), (13, 14, 1.0), (15, 16, 1.0), (1, 2, 0.5)];
+const LEFT_CUES: [(usize, usize, f64); 6] = [
+    (5, 6, 3.0),
+    (11, 12, 2.0),
+    (3, 4, 1.0),
+    (13, 14, 1.0),
+    (15, 16, 1.0),
+    (1, 2, 0.5),
+];
 /// A keypoint and its height above the floor for a 1.75 m adult, best cue first.
-const FLOOR_CUES: [(&[usize], f64); 5] = [(&[15, 16], 0.08), (&[13, 14], 0.50), (&[11, 12], 0.92), (&[5, 6], 1.43), (&[0], 1.62)];
+const FLOOR_CUES: [(&[usize], f64); 5] = [
+    (&[15, 16], 0.08),
+    (&[13, 14], 0.50),
+    (&[11, 12], 0.92),
+    (&[5, 6], 1.43),
+    (&[0], 1.62),
+];
 
 /// Re-expresses the world on the subject: +Y up, the floor at 0, the origin under
 /// the subject, +Z the way the subject faces, left at +X. Every direction is
 /// averaged from whatever bones the cameras saw, so no camera needs the whole
 /// body: up from any bones that point up, left from any left-right pairs, the
 /// floor from the lowest body part seen.
-fn align_world(cams: &mut [CameraModel], points: &[[Option<Vector3<f64>>; KEYPOINTS]], body_scale: f64) -> Result<Vec<&'static str>, CalibrationError> {
+fn align_world(
+    cams: &mut [CameraModel],
+    points: &[[Option<Vector3<f64>>; KEYPOINTS]],
+    body_scale: f64,
+) -> Result<Vec<&'static str>, CalibrationError> {
     let mut notes: Vec<&'static str> = Vec::new();
     let (mut up, mut left) = (Vector3::zeros(), Vector3::zeros());
     let (mut up_cues, mut left_cues) = (0usize, 0usize);
@@ -956,9 +1221,16 @@ fn align_world(cams: &mut [CameraModel], points: &[[Option<Vector3<f64>>; KEYPOI
         return Err(CalibrationError::Degenerate);
     }
     // Only the weak arm cues (all of weight 0.2): up is a best guess.
-    let torso_or_legs = points.iter().any(|p| UP_CUES.iter().skip(4).any(|&(l, u, _)| p[l].is_some() && p[u].is_some()));
+    let torso_or_legs = points.iter().any(|p| {
+        UP_CUES
+            .iter()
+            .skip(4)
+            .any(|&(l, u, _)| p[l].is_some() && p[u].is_some())
+    });
     if !torso_or_legs {
-        notes.push("up is a guess from the arms only: no torso, leg or head was seen by two cameras");
+        notes.push(
+            "up is a guess from the arms only: no torso, leg or head was seen by two cameras",
+        );
     }
     let y = up.normalize();
     for p in points {
@@ -981,7 +1253,9 @@ fn align_world(cams: &mut [CameraModel], points: &[[Option<Vector3<f64>>; KEYPOI
         notes.push("heading is arbitrary: no left and right keypoint pair was seen by two cameras");
         cams[0].rotation.row(0).transpose()
     };
-    let x = (heading - y * heading.dot(&y)).try_normalize(1e-9).ok_or(CalibrationError::Degenerate)?;
+    let x = (heading - y * heading.dot(&y))
+        .try_normalize(1e-9)
+        .ok_or(CalibrationError::Degenerate)?;
     let z = x.cross(&y);
     let rw = Matrix3::from_rows(&[x.transpose(), y.transpose(), z.transpose()]);
     // The floor: per sample, the lowest cue available, taken as its usual height above the floor.
@@ -995,7 +1269,11 @@ fn align_world(cams: &mut [CameraModel], points: &[[Option<Vector3<f64>>; KEYPOI
         centre += known.iter().sum::<Vector3<f64>>() / known.len() as f64;
         seen += 1;
         for (ids, height) in FLOOR_CUES {
-            let heights: Vec<f64> = ids.iter().filter_map(|&k| p[k]).map(|q| y.dot(&q)).collect();
+            let heights: Vec<f64> = ids
+                .iter()
+                .filter_map(|&k| p[k])
+                .map(|q| y.dot(&q))
+                .collect();
             if let Some(low) = heights.iter().copied().reduce(f64::min) {
                 floors.push(low - height * body_scale);
                 break;
@@ -1051,7 +1329,8 @@ impl HoldAverager {
     /// Adds one synchronized frame of every camera's keypoints. Once a window of
     /// stable frames is in, returns the per-camera medians and starts over.
     pub fn push(&mut self, views: &[Option<&[[f32; 3]]>]) -> Option<Vec<Option<Vec<[f32; 3]>>>> {
-        self.frames.push(views.iter().map(|v| v.map(<[_]>::to_vec)).collect());
+        self.frames
+            .push(views.iter().map(|v| v.map(<[_]>::to_vec)).collect());
         if self.frames.len() < HOLD_FRAMES {
             return None;
         }
@@ -1070,16 +1349,36 @@ impl HoldAverager {
             .map(|c| {
                 let mut out: Keypoints = vec![[f32::NAN, f32::NAN, 0.0]; KEYPOINTS];
                 for (k, slot) in out.iter_mut().enumerate() {
-                    let seen: Vec<[f32; 3]> = self.frames.iter().filter_map(|f| f[c].as_ref()?.get(k).copied()).filter(good).collect();
+                    let seen: Vec<[f32; 3]> = self
+                        .frames
+                        .iter()
+                        .filter_map(|f| f[c].as_ref()?.get(k).copied())
+                        .filter(good)
+                        .collect();
                     if seen.len() * 10 < self.frames.len() * 6 {
                         continue;
                     }
-                    let (mx, my) = (median_f32(seen.iter().map(|p| p[0])), median_f32(seen.iter().map(|p| p[1])));
-                    let spread = seen.iter().map(|p| ((p[0] - mx).powi(2) + (p[1] - my).powi(2)).sqrt()).fold(0.0f32, f32::max);
+                    let (mx, my) = (
+                        median_f32(seen.iter().map(|p| p[0])),
+                        median_f32(seen.iter().map(|p| p[1])),
+                    );
+                    let spread = seen
+                        .iter()
+                        .map(|p| ((p[0] - mx).powi(2) + (p[1] - my).powi(2)).sqrt())
+                        .fold(0.0f32, f32::max);
                     // Outliers are rejected by the median; a keypoint still wandering is skipped.
-                    let steady = seen.iter().filter(|p| ((p[0] - mx).powi(2) + (p[1] - my).powi(2)).sqrt() <= HOLD_SPREAD).count();
+                    let steady = seen
+                        .iter()
+                        .filter(|p| {
+                            ((p[0] - mx).powi(2) + (p[1] - my).powi(2)).sqrt() <= HOLD_SPREAD
+                        })
+                        .count();
                     if steady * 10 >= seen.len() * 7 || spread <= HOLD_SPREAD {
-                        *slot = [mx, my, seen.iter().map(|p| p[2]).sum::<f32>() / seen.len() as f32];
+                        *slot = [
+                            mx,
+                            my,
+                            seen.iter().map(|p| p[2]).sum::<f32>() / seen.len() as f32,
+                        ];
                     }
                 }
                 (out.iter().filter(|p| good(p)).count() >= MIN_SHARED).then_some(out)

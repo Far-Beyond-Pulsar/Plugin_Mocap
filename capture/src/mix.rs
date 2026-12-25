@@ -7,8 +7,8 @@
 
 use crate::bus::PoseBus;
 use crate::frame::PoseFrame;
-use crate::sync::{estimate_offset, ColumnPlan, History, SyncEstimate};
 use crate::recorder::MAX_HOLD_S;
+use crate::sync::{estimate_offset, ColumnPlan, History, SyncEstimate};
 use mocap_format::{ChannelDesc, Joint, RigProfile};
 use std::ops::Range;
 use std::sync::Arc;
@@ -25,7 +25,10 @@ pub fn merge_rigs(inputs: &[(String, &RigProfile)]) -> (RigProfile, Vec<Range<us
     if let [(_, only)] = inputs {
         return ((*only).clone(), vec![0..only.columns()]);
     }
-    let mut merged = RigProfile { name: "mix".to_owned(), ..RigProfile::default() };
+    let mut merged = RigProfile {
+        name: "mix".to_owned(),
+        ..RigProfile::default()
+    };
     let mut ranges = Vec::with_capacity(inputs.len());
     for (id, rig) in inputs {
         let joint_base = merged.joints.len() as u16;
@@ -34,11 +37,13 @@ pub fn merge_rigs(inputs: &[(String, &RigProfile)]) -> (RigProfile, Vec<Range<us
             name: format!("{id}/{}", j.name),
             parent: j.parent.map(|p| p + joint_base),
         }));
-        merged.channels.extend(rig.channels.iter().map(|c| ChannelDesc {
-            name: format!("{id}/{}", c.name),
-            joint: c.joint.map(|j| j + joint_base),
-            ..c.clone()
-        }));
+        merged
+            .channels
+            .extend(rig.channels.iter().map(|c| ChannelDesc {
+                name: format!("{id}/{}", c.name),
+                joint: c.joint.map(|j| j + joint_base),
+                ..c.clone()
+            }));
         ranges.push(start..merged.columns());
     }
     (merged, ranges)
@@ -87,14 +92,32 @@ pub struct Mixer {
 impl Mixer {
     /// A mixer over `inputs`, and the merged rig its frames are in.
     pub fn new(inputs: Vec<MixInput>) -> (Self, RigProfile) {
-        let rigs: Vec<(String, &RigProfile)> = inputs.iter().map(|i| (i.id.clone(), &i.rig)).collect();
+        let rigs: Vec<(String, &RigProfile)> =
+            inputs.iter().map(|i| (i.id.clone(), &i.rig)).collect();
         let (rig, ranges) = merge_rigs(&rigs);
         let tracks = inputs
             .into_iter()
             .zip(ranges)
-            .map(|(input, range)| Track { plan: ColumnPlan::new(&input.rig), id: input.id, bus: input.bus, range, history: History::new(HISTORY_S), offset_s: 0.0 })
+            .map(|(input, range)| Track {
+                plan: ColumnPlan::new(&input.rig),
+                id: input.id,
+                bus: input.bus,
+                range,
+                history: History::new(HISTORY_S),
+                offset_s: 0.0,
+            })
             .collect();
-        (Self { tracks, width: rig.columns(), sequence: 0, rate_hz: DEFAULT_RATE_HZ, delay_s: DEFAULT_DELAY_S, next: None }, rig)
+        (
+            Self {
+                tracks,
+                width: rig.columns(),
+                sequence: 0,
+                rate_hz: DEFAULT_RATE_HZ,
+                delay_s: DEFAULT_DELAY_S,
+                next: None,
+            },
+            rig,
+        )
     }
 
     /// Sets the output rate and the delay behind the newest data.
@@ -112,7 +135,10 @@ impl Mixer {
 
     /// Each source's clock offset now, in input order.
     pub fn offsets(&self) -> Vec<(String, f64)> {
-        self.tracks.iter().map(|t| (t.id.clone(), t.offset_s)).collect()
+        self.tracks
+            .iter()
+            .map(|t| (t.id.clone(), t.offset_s))
+            .collect()
     }
 
     /// Drains every source into its history, then appends the merged frames, oldest first.
@@ -125,7 +151,11 @@ impl Mixer {
                 track.history.push(frame);
             }
         }
-        let newest = self.tracks.iter().filter_map(|t| t.history.newest().map(|n| n - t.offset_s)).fold(f64::NEG_INFINITY, f64::max);
+        let newest = self
+            .tracks
+            .iter()
+            .filter_map(|t| t.history.newest().map(|n| n - t.offset_s))
+            .fold(f64::NEG_INFINITY, f64::max);
         if !newest.is_finite() {
             return;
         }
@@ -140,14 +170,21 @@ impl Mixer {
             let mut values = vec![f32::NAN; self.width];
             let mut any = false;
             for track in &self.tracks {
-                if let Some(v) = track.history.sample(at + track.offset_s, &track.plan, MAX_HOLD_S) {
+                if let Some(v) = track
+                    .history
+                    .sample(at + track.offset_s, &track.plan, MAX_HOLD_S)
+                {
                     values[track.range.clone()].copy_from_slice(&v);
                     any = true;
                 }
             }
             if any {
                 self.sequence += 1;
-                out.push(PoseFrame { sequence: self.sequence, time_s: at, values });
+                out.push(PoseFrame {
+                    sequence: self.sequence,
+                    time_s: at,
+                    values,
+                });
             }
             at += step;
         }
@@ -159,23 +196,47 @@ impl Mixer {
     /// the estimates that are clear. Returns every source with its estimate (`None`: no movement to go
     /// by or no clear match, its offset is left alone).
     pub fn align(&mut self, reference: &str, window_s: f64) -> Vec<(String, Option<SyncEstimate>)> {
-        let Some(ref_index) = self.tracks.iter().position(|t| t.id == reference) else { return Vec::new() };
-        let end = self.tracks.iter().filter_map(|t| t.history.newest()).fold(f64::INFINITY, f64::min);
+        let Some(ref_index) = self.tracks.iter().position(|t| t.id == reference) else {
+            return Vec::new();
+        };
+        let end = self
+            .tracks
+            .iter()
+            .filter_map(|t| t.history.newest())
+            .fold(f64::INFINITY, f64::min);
         if !end.is_finite() {
             return Vec::new();
         }
         let steps = (window_s * SYNC_RATE_HZ) as usize;
         let from = end - window_s;
-        let signals: Vec<Vec<f32>> = self.tracks.iter().map(|t| t.history.motion(from, steps, SYNC_RATE_HZ, &t.plan, 0.5)).collect();
+        let signals: Vec<Vec<f32>> = self
+            .tracks
+            .iter()
+            .map(|t| t.history.motion(from, steps, SYNC_RATE_HZ, &t.plan, 0.5))
+            .collect();
         let ref_offset = self.tracks[ref_index].offset_s;
         let mut report = Vec::new();
         for (i, track) in self.tracks.iter_mut().enumerate() {
             if i == ref_index {
-                report.push((track.id.clone(), Some(SyncEstimate { offset_s: 0.0, margin: f64::INFINITY, correlation: 1.0 })));
+                report.push((
+                    track.id.clone(),
+                    Some(SyncEstimate {
+                        offset_s: 0.0,
+                        margin: f64::INFINITY,
+                        correlation: 1.0,
+                    }),
+                ));
                 continue;
             }
-            let estimate = estimate_offset(&signals[ref_index], &signals[i], SYNC_RATE_HZ, MAX_SYNC_LAG_S);
-            if let Some(e) = estimate.filter(|e| e.margin >= MIN_SYNC_MARGIN && e.correlation >= MIN_SYNC_CORRELATION) {
+            let estimate = estimate_offset(
+                &signals[ref_index],
+                &signals[i],
+                SYNC_RATE_HZ,
+                MAX_SYNC_LAG_S,
+            );
+            if let Some(e) = estimate
+                .filter(|e| e.margin >= MIN_SYNC_MARGIN && e.correlation >= MIN_SYNC_CORRELATION)
+            {
                 track.offset_s = ref_offset + e.offset_s;
             }
             report.push((track.id.clone(), estimate));

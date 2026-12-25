@@ -59,7 +59,8 @@ pub struct Anatomy {
 }
 
 fn finite(p: &[f32; 3]) -> Option<Vector3<f64>> {
-    (p[0].is_finite() && p[1].is_finite() && p[2].is_finite()).then(|| Vector3::new(f64::from(p[0]), f64::from(p[1]), f64::from(p[2])))
+    (p[0].is_finite() && p[1].is_finite() && p[2].is_finite())
+        .then(|| Vector3::new(f64::from(p[0]), f64::from(p[1]), f64::from(p[2])))
 }
 
 fn store(p: &mut [f32; 3], v: Vector3<f64>) {
@@ -84,7 +85,12 @@ impl Anatomy {
 
     /// Completes `points` (metres, +Y up, `NaN` where unknown) in place and says which joints were estimated.
     /// `lengths` are the solver's learned link lengths (`None` where not yet learned).
-    pub fn complete(&mut self, points: &mut [[f32; 3]; 17], lengths: &[Option<f64>], up: Vector3<f64>) -> [bool; 17] {
+    pub fn complete(
+        &mut self,
+        points: &mut [[f32; 3]; 17],
+        lengths: &[Option<f64>],
+        up: Vector3<f64>,
+    ) -> [bool; 17] {
         let seen: Vec<Option<Vector3<f64>>> = points.iter().map(finite).collect();
         let mut estimated = [false; 17];
         let len = |i: usize, prior: f64| lengths.get(i).copied().flatten().unwrap_or(prior);
@@ -104,7 +110,10 @@ impl Anatomy {
         let hips = mid(at[L_HIP], at[R_HIP]);
         // The torso's direction: measured when both ends are seen (smoothed), else the last one relaxing toward up,
         // so a guess never feeds on its own guesses.
-        let both_seen = seen[L_SHOULDER].is_some() && seen[R_SHOULDER].is_some() && seen[L_HIP].is_some() && seen[R_HIP].is_some();
+        let both_seen = seen[L_SHOULDER].is_some()
+            && seen[R_SHOULDER].is_some()
+            && seen[L_HIP].is_some()
+            && seen[R_HIP].is_some();
         let axis = match (both_seen, shoulders.zip(hips), self.axis) {
             (true, Some((s, h)), old) if (s - h).norm() > 1e-6 => {
                 let measured = (s - h).normalize();
@@ -120,13 +129,19 @@ impl Anatomy {
                 (Some(a), Some(b)) if (a - b).norm() > 1e-6 => Some((a - b).normalize()),
                 _ => None,
             };
-            pair(L_SHOULDER, R_SHOULDER).or_else(|| pair(L_HIP, R_HIP)).or_else(|| match (self.previous[L_SHOULDER], self.previous[R_SHOULDER]) {
-                (Some(a), Some(b)) if (a - b).norm() > 1e-6 => Some((a - b).normalize()),
-                _ => None,
-            })
+            pair(L_SHOULDER, R_SHOULDER)
+                .or_else(|| pair(L_HIP, R_HIP))
+                .or_else(
+                    || match (self.previous[L_SHOULDER], self.previous[R_SHOULDER]) {
+                        (Some(a), Some(b)) if (a - b).norm() > 1e-6 => Some((a - b).normalize()),
+                        _ => None,
+                    },
+                )
         };
         if let Some(lateral) = lateral {
-            let lateral = (lateral - axis * lateral.dot(&axis)).try_normalize(1e-9).unwrap_or(lateral);
+            let lateral = (lateral - axis * lateral.dot(&axis))
+                .try_normalize(1e-9)
+                .unwrap_or(lateral);
             // The far end of the torso from the near one.
             if hips.is_none() {
                 if let Some(s) = shoulders {
@@ -146,7 +161,10 @@ impl Anatomy {
                 }
             }
             // One of a pair missing: from its partner and the width.
-            for (l, r, width) in [(L_SHOULDER, R_SHOULDER, shoulder_width), (L_HIP, R_HIP, hip_width)] {
+            for (l, r, width) in [
+                (L_SHOULDER, R_SHOULDER, shoulder_width),
+                (L_HIP, R_HIP, hip_width),
+            ] {
                 match (at[l], at[r]) {
                     (Some(a), None) => {
                         at[r] = Some(a - lateral * width);
@@ -161,7 +179,12 @@ impl Anatomy {
             }
         }
         // The way the subject faces: from their left to up.
-        let forward = match (lateral, at[L_SHOULDER].zip(at[R_SHOULDER]).or(at[L_HIP].zip(at[R_HIP]))) {
+        let forward = match (
+            lateral,
+            at[L_SHOULDER]
+                .zip(at[R_SHOULDER])
+                .or(at[L_HIP].zip(at[R_HIP])),
+        ) {
             (Some(l), Some(_)) => l.cross(&axis).try_normalize(1e-9),
             _ => None,
         };
@@ -171,7 +194,10 @@ impl Anatomy {
         for (c, &(a, b, e, upper, lower, arm)) in CHAINS.iter().enumerate() {
             let Some(root) = at[a] else { continue };
             let side = if arm { 1.0 } else { 1.0 } * if a % 2 == 1 { 1.0 } else { -1.0 };
-            let l1 = len(upper, if arm { PRIOR_UPPER_ARM } else { PRIOR_THIGH } * scale);
+            let l1 = len(
+                upper,
+                if arm { PRIOR_UPPER_ARM } else { PRIOR_THIGH } * scale,
+            );
             let l2 = len(lower, if arm { PRIOR_FOREARM } else { PRIOR_SHIN } * scale);
             // The way the middle joint points: elbows back, knees forward.
             let pole = forward.map(|f| if arm { -f } else { f });
@@ -179,7 +205,11 @@ impl Anatomy {
             match (at[b], at[e]) {
                 (Some(mid_joint), None) => {
                     let dir = (mid_joint - root).try_normalize(1e-9).unwrap_or(down);
-                    let flex = self.flexion[c].unwrap_or(if arm { REST_FLEXION_ARM } else { REST_FLEXION_LEG });
+                    let flex = self.flexion[c].unwrap_or(if arm {
+                        REST_FLEXION_ARM
+                    } else {
+                        REST_FLEXION_LEG
+                    });
                     // The lower bone bends from the upper one toward the front (arms) or the back (legs).
                     let bend_axis = match forward {
                         Some(f) => f.cross(&dir).try_normalize(1e-9).unwrap_or(outward),
@@ -200,7 +230,9 @@ impl Anatomy {
                 (None, None) => {
                     // Hanging: down, a little away from the body; the forearm a little forward.
                     let upper_dir = (down + outward * 0.12).normalize();
-                    let lower_dir = (down + forward.map_or(Vector3::zeros(), |f| f * if arm { 0.18 } else { -0.04 })).normalize();
+                    let lower_dir = (down
+                        + forward.map_or(Vector3::zeros(), |f| f * if arm { 0.18 } else { -0.04 }))
+                    .normalize();
                     let m = root + upper_dir * l1;
                     at[b] = Some(m);
                     at[e] = Some(m + lower_dir * l2);
@@ -230,7 +262,10 @@ impl Anatomy {
         for k in 0..17 {
             let Some(mut v) = at[k] else { continue };
             if estimated[k] {
-                if let (Some(old), true) = (self.previous[k], self.estimated_before[k] || seen[k].is_none()) {
+                if let (Some(old), true) = (
+                    self.previous[k],
+                    self.estimated_before[k] || seen[k].is_none(),
+                ) {
                     v = old * KEEP + v * (1.0 - KEEP);
                 }
                 store(&mut points[k], v);
@@ -246,7 +281,13 @@ impl Anatomy {
 
 /// The middle joint of a two-bone chain from `root` to `end`, and the end (pulled in if out of reach):
 /// the middle joint is on the circle the two lengths allow, toward `pole`.
-fn two_bone(root: Vector3<f64>, end: Vector3<f64>, l1: f64, l2: f64, pole: Vector3<f64>) -> (Vector3<f64>, Vector3<f64>) {
+fn two_bone(
+    root: Vector3<f64>,
+    end: Vector3<f64>,
+    l1: f64,
+    l2: f64,
+    pole: Vector3<f64>,
+) -> (Vector3<f64>, Vector3<f64>) {
     let d = end - root;
     let dist = d.norm().max(1e-9);
     let dir = d / dist;
@@ -258,16 +299,29 @@ fn two_bone(root: Vector3<f64>, end: Vector3<f64>, l1: f64, l2: f64, pole: Vecto
     let dist = dist.max((l1 - l2).abs() + 1e-6);
     let x = (l1 * l1 - l2 * l2 + dist * dist) / (2.0 * dist);
     let h = (l1 * l1 - x * x).max(0.0).sqrt();
-    let off = (pole - dir * pole.dot(&dir)).try_normalize(1e-9).unwrap_or_else(|| {
-        let any = if dir[1].abs() < 0.9 { Vector3::new(0.0, 1.0, 0.0) } else { Vector3::new(1.0, 0.0, 0.0) };
-        (any - dir * any.dot(&dir)).normalize()
-    });
+    let off = (pole - dir * pole.dot(&dir))
+        .try_normalize(1e-9)
+        .unwrap_or_else(|| {
+            let any = if dir[1].abs() < 0.9 {
+                Vector3::new(0.0, 1.0, 0.0)
+            } else {
+                Vector3::new(1.0, 0.0, 0.0)
+            };
+            (any - dir * any.dot(&dir)).normalize()
+        });
     (root + dir * x + off * h, end)
 }
 
 /// Keeps a hinge a hinge: if the lower bone bent the wrong way past the allowed hyperextension, or flexed
 /// beyond the limit, the end is moved back; returns the corrected end, or `None` when it was fine.
-fn limit_hinge(root: Vector3<f64>, mid: Vector3<f64>, end: Vector3<f64>, l2: f64, forward: Vector3<f64>, arm: bool) -> Option<Vector3<f64>> {
+fn limit_hinge(
+    root: Vector3<f64>,
+    mid: Vector3<f64>,
+    end: Vector3<f64>,
+    l2: f64,
+    forward: Vector3<f64>,
+    arm: bool,
+) -> Option<Vector3<f64>> {
     let upper = (mid - root).try_normalize(1e-9)?;
     let lower = (end - mid).try_normalize(1e-9)?;
     // The bend plane's normal, from the upper bone and the way the joint bends: the lower bone should turn
@@ -284,6 +338,8 @@ fn limit_hinge(root: Vector3<f64>, mid: Vector3<f64>, end: Vector3<f64>, l2: f64
         return None;
     }
     let clamped = angle.clamp(-MAX_HYPEREXTENSION, MAX_FLEXION);
-    let planar = (upper * clamped.cos() + in_plane * clamped.sin()) * (1.0 - out_of_plane * out_of_plane).max(0.0).sqrt() + side * out_of_plane;
+    let planar = (upper * clamped.cos() + in_plane * clamped.sin())
+        * (1.0 - out_of_plane * out_of_plane).max(0.0).sqrt()
+        + side * out_of_plane;
     Some(mid + planar.try_normalize(1e-9)? * l2)
 }

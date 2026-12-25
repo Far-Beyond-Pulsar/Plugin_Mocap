@@ -64,9 +64,15 @@ pub struct OnnxPoseEstimator {
 /// The process's one ONNX Runtime environment (telemetry off), built on first use.
 fn environment() -> Result<&'static Environment, String> {
     static ENV: OnceLock<Result<Environment, String>> = OnceLock::new();
-    ENV.get_or_init(|| ort::init().with_name("pulsar-mocap").with_telemetry(false).build().map_err(|e| format!("ONNX Runtime did not start: {e}")))
-        .as_ref()
-        .map_err(Clone::clone)
+    ENV.get_or_init(|| {
+        ort::init()
+            .with_name("pulsar-mocap")
+            .with_telemetry(false)
+            .build()
+            .map_err(|e| format!("ONNX Runtime did not start: {e}"))
+    })
+    .as_ref()
+    .map_err(Clone::clone)
 }
 
 fn fail<E: std::fmt::Display>(what: &'static str) -> impl FnOnce(E) -> String {
@@ -77,7 +83,8 @@ impl OnnxPoseEstimator {
     /// The model built into this binary (MoveNet Lightning), `None` when the
     /// build could not fetch it (see `build.rs`).
     pub fn bundled() -> Option<Result<Self, String>> {
-        (!BUNDLED_MODEL.is_empty()).then(|| Self::from_bytes(BUNDLED_MODEL, "MoveNet Lightning (bundled)"))
+        (!BUNDLED_MODEL.is_empty())
+            .then(|| Self::from_bytes(BUNDLED_MODEL, "MoveNet Lightning (bundled)"))
     }
 
     /// Loads a model from ONNX bytes.
@@ -87,11 +94,23 @@ impl OnnxPoseEstimator {
             .commit_from_memory(bytes)
             .map_err(fail("the model could not be loaded"))?;
         let input = session.inputs().first().ok_or("the model has no input")?;
-        let element = input.dtype().tensor_type().ok_or("the model's input is not a tensor")?;
-        if !matches!(element, TensorElementType::Float32 | TensorElementType::Int32 | TensorElementType::Uint8) {
-            return Err(format!("the model's input type {element:?} is not supported (f32, i32 or u8)"));
+        let element = input
+            .dtype()
+            .tensor_type()
+            .ok_or("the model's input is not a tensor")?;
+        if !matches!(
+            element,
+            TensorElementType::Float32 | TensorElementType::Int32 | TensorElementType::Uint8
+        ) {
+            return Err(format!(
+                "the model's input type {element:?} is not supported (f32, i32 or u8)"
+            ));
         }
-        let dims: Vec<i64> = input.dtype().tensor_shape().map(|s| s.to_vec()).unwrap_or_default();
+        let dims: Vec<i64> = input
+            .dtype()
+            .tensor_shape()
+            .map(|s| s.to_vec())
+            .unwrap_or_default();
         let open = |d: i64| if d > 0 { d as usize } else { FALLBACK_SIZE };
         let (nchw, height, width) = match dims.as_slice() {
             [_, h, w, 3] => (false, open(*h), open(*w)),
@@ -121,12 +140,18 @@ impl OnnxPoseEstimator {
                 i
             }
         };
-        let shape = if self.nchw { [1, 3, h, w] } else { [1, h, w, 3] };
+        let shape = if self.nchw {
+            [1, 3, h, w]
+        } else {
+            [1, h, w, 3]
+        };
         let count = w * h * 3;
         let make = |e: ort::Error| format!("the input tensor could not be built: {e}");
         Ok(match self.element {
             TensorElementType::Float32 => {
-                let data: Vec<f32> = (0..count).map(|i| self.scale.apply(rgb[index(i)])).collect();
+                let data: Vec<f32> = (0..count)
+                    .map(|i| self.scale.apply(rgb[index(i)]))
+                    .collect();
                 Tensor::from_array((shape, data)).map_err(make)?.into()
             }
             TensorElementType::Int32 => {
@@ -153,7 +178,10 @@ impl PoseEstimator for OnnxPoseEstimator {
     fn estimate(&mut self, frame: &VideoFrame) -> Option<Vec<f32>> {
         let lb = Letterbox::new((frame.width, frame.height), self.input);
         let value = self.tensor_value(&letterbox_rgb(frame, &lb)).ok()?;
-        let outputs = self.session.run(vec![(self.input_name.clone(), value)]).ok()?;
+        let outputs = self
+            .session
+            .run(vec![(self.input_name.clone(), value)])
+            .ok()?;
         let (_, data) = outputs[0].try_extract_tensor::<f32>().ok()?;
         decode_single_person(data, &lb, MIN_SCORE)
     }

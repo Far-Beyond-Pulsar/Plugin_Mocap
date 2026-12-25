@@ -2,13 +2,13 @@
 //! column: the cameras that are ready, the method (with its illustration), its numbers, then the
 //! action, the guided movements and the result. A dockable tab, not an overlay.
 
-use rust_i18n::t;
 use crate::diagrams::Diagram;
 use crate::model::{CalibrationMethod, CalibrationPhase, SessionModel};
 use editor_task_queue::{TaskDescription, TaskDuration};
 use gpui::prelude::*;
 use gpui::*;
 use mocap_capture::{Arrangement, GuideState, Step, MIN_SAMPLES, SAMPLES_TARGET};
+use rust_i18n::t;
 use ui::button::{Button, ButtonVariants as _};
 use ui::dock::{Panel, PanelEvent};
 use ui::{h_flex, v_flex, ActiveTheme, Disableable as _, Selectable as _, Sizable as _};
@@ -31,7 +31,11 @@ impl SetupPanel {
             |_, (), cx| cx.notify(),
         )
         .detach();
-        Self { model, focus_handle: cx.focus_handle(), show_space: false }
+        Self {
+            model,
+            focus_handle: cx.focus_handle(),
+            show_space: false,
+        }
     }
 }
 
@@ -43,18 +47,30 @@ fn section(title: String, cx: &App) -> Div {
         .gap_1()
         .border_b_1()
         .border_color(cx.theme().border)
-        .child(div().text_xs().font_weight(FontWeight::SEMIBOLD).text_color(cx.theme().muted_foreground).child(title))
+        .child(
+            div()
+                .text_xs()
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(cx.theme().muted_foreground)
+                .child(title),
+        )
 }
 
 /// An illustration that opens enlarged when clicked.
-fn picture(model: &Entity<SessionModel>, diagram: Diagram, image: std::sync::Arc<RenderImage>) -> impl IntoElement {
+fn picture(
+    model: &Entity<SessionModel>,
+    diagram: Diagram,
+    image: std::sync::Arc<RenderImage>,
+) -> impl IntoElement {
     let model = model.clone();
     div()
         .id(SharedString::from(format!("picture-{diagram:?}")))
         .w_full()
         .aspect_ratio(1.6)
         .cursor_pointer()
-        .tooltip(|window, cx| ui::tooltip::Tooltip::new(t!("Mocap.Setup.Enlarge").to_string()).build(window, cx))
+        .tooltip(|window, cx| {
+            ui::tooltip::Tooltip::new(t!("Mocap.Setup.Enlarge").to_string()).build(window, cx)
+        })
         .on_click(move |_, _, cx| {
             model.update(cx, |m, cx| {
                 m.preview = Some(diagram);
@@ -65,30 +81,65 @@ fn picture(model: &Entity<SessionModel>, diagram: Diagram, image: std::sync::Arc
 }
 
 fn note(text: impl Into<SharedString>, cx: &App) -> Div {
-    div().text_xs().text_color(cx.theme().muted_foreground).child(text.into())
+    div()
+        .text_xs()
+        .text_color(cx.theme().muted_foreground)
+        .child(text.into())
 }
 
-fn action(model: &Entity<SessionModel>, id: &'static str, label: String, run: impl Fn(&mut SessionModel) + 'static) -> Button {
+fn action(
+    model: &Entity<SessionModel>,
+    id: &'static str,
+    label: String,
+    run: impl Fn(&mut SessionModel) + 'static,
+) -> Button {
     let model = model.clone();
-    Button::new(id).label(label).small().on_click(move |_, _, cx| {
-        model.update(cx, |m, cx| {
-            run(m);
-            cx.notify();
-        });
-    })
+    Button::new(id)
+        .label(label)
+        .small()
+        .on_click(move |_, _, cx| {
+            model.update(cx, |m, cx| {
+                run(m);
+                cx.notify();
+            });
+        })
 }
 
 fn describe(method: CalibrationMethod) -> (String, String, Diagram) {
     match method {
-        CalibrationMethod::Layout(Arrangement::Ring) => (t!("Mocap.Method.Ring").to_string(), t!("Mocap.Method.RingHelp").to_string(), Diagram::Ring),
-        CalibrationMethod::Layout(Arrangement::Arc) => (t!("Mocap.Method.Arc").to_string(), t!("Mocap.Method.ArcHelp").to_string(), Diagram::Arc),
-        CalibrationMethod::Layout(Arrangement::Line) => (t!("Mocap.Method.Line").to_string(), t!("Mocap.Method.LineHelp").to_string(), Diagram::Line),
-        CalibrationMethod::Wand => (t!("Mocap.Method.Light").to_string(), t!("Mocap.Method.LightHelp").to_string(), Diagram::Wand),
-        CalibrationMethod::Body => (t!("Mocap.Method.Movement").to_string(), t!("Mocap.Method.MovementHelp").to_string(), Diagram::Body),
+        CalibrationMethod::Layout(Arrangement::Ring) => (
+            t!("Mocap.Method.Ring").to_string(),
+            t!("Mocap.Method.RingHelp").to_string(),
+            Diagram::Ring,
+        ),
+        CalibrationMethod::Layout(Arrangement::Arc) => (
+            t!("Mocap.Method.Arc").to_string(),
+            t!("Mocap.Method.ArcHelp").to_string(),
+            Diagram::Arc,
+        ),
+        CalibrationMethod::Layout(Arrangement::Line) => (
+            t!("Mocap.Method.Line").to_string(),
+            t!("Mocap.Method.LineHelp").to_string(),
+            Diagram::Line,
+        ),
+        CalibrationMethod::Wand => (
+            t!("Mocap.Method.Light").to_string(),
+            t!("Mocap.Method.LightHelp").to_string(),
+            Diagram::Wand,
+        ),
+        CalibrationMethod::Body => (
+            t!("Mocap.Method.Movement").to_string(),
+            t!("Mocap.Method.MovementHelp").to_string(),
+            Diagram::Body,
+        ),
     }
 }
 
-fn method_picker(model: &Entity<SessionModel>, current: CalibrationMethod, locked: bool) -> impl IntoElement {
+fn method_picker(
+    model: &Entity<SessionModel>,
+    current: CalibrationMethod,
+    locked: bool,
+) -> impl IntoElement {
     let choose = |id: &'static str, method: CalibrationMethod| {
         let handle = model.clone();
         Button::new(id)
@@ -107,30 +158,61 @@ fn method_picker(model: &Entity<SessionModel>, current: CalibrationMethod, locke
     h_flex()
         .gap_1()
         .flex_wrap()
-        .child(choose("m-ring", CalibrationMethod::Layout(Arrangement::Ring)))
+        .child(choose(
+            "m-ring",
+            CalibrationMethod::Layout(Arrangement::Ring),
+        ))
         .child(choose("m-arc", CalibrationMethod::Layout(Arrangement::Arc)))
-        .child(choose("m-line", CalibrationMethod::Layout(Arrangement::Line)))
+        .child(choose(
+            "m-line",
+            CalibrationMethod::Layout(Arrangement::Line),
+        ))
         .child(choose("m-wand", CalibrationMethod::Wand))
         .child(choose("m-body", CalibrationMethod::Body))
 }
 
-fn number(model: &Entity<SessionModel>, name: String, value: String, id: &'static str, step: (f64, f64, f64), cx: &App) -> impl IntoElement {
+fn number(
+    model: &Entity<SessionModel>,
+    name: String,
+    value: String,
+    id: &'static str,
+    step: (f64, f64, f64),
+    cx: &App,
+) -> impl IntoElement {
     let nudge = |suffix: &'static str, label: &'static str, sign: f64| {
         let handle = model.clone();
-        Button::new(SharedString::from(format!("{id}{suffix}"))).label(label).ghost().xsmall().on_click(move |_, _, cx| {
-            handle.update(cx, |m, cx| {
-                m.adjust_layout(step.0 * sign, step.1 * sign, step.2 * sign);
-                cx.notify();
-            });
-        })
+        Button::new(SharedString::from(format!("{id}{suffix}")))
+            .label(label)
+            .ghost()
+            .xsmall()
+            .on_click(move |_, _, cx| {
+                handle.update(cx, |m, cx| {
+                    m.adjust_layout(step.0 * sign, step.1 * sign, step.2 * sign);
+                    cx.notify();
+                });
+            })
     };
     h_flex()
         .gap_1()
         .items_center()
         .text_xs()
-        .child(div().w(px(96.)).flex_shrink_0().truncate().text_color(cx.theme().muted_foreground).child(name))
+        .child(
+            div()
+                .w(px(96.))
+                .flex_shrink_0()
+                .truncate()
+                .text_color(cx.theme().muted_foreground)
+                .child(name),
+        )
         .child(nudge("-", "-", -1.0))
-        .child(div().w(px(56.)).flex_shrink_0().whitespace_nowrap().text_center().child(value))
+        .child(
+            div()
+                .w(px(56.))
+                .flex_shrink_0()
+                .whitespace_nowrap()
+                .text_center()
+                .child(value),
+        )
         .child(nudge("+", "+", 1.0))
 }
 
@@ -186,7 +268,12 @@ fn checklist(model: &SessionModel, cx: &App) -> impl IntoElement {
         } else {
             (String::new(), theme.muted_foreground)
         };
-        h_flex().gap_2().text_xs().text_color(color).child(div().w(px(30.)).flex_shrink_0().child(mark)).child(div().flex_1().min_w_0().truncate().child(step_name(*step)))
+        h_flex()
+            .gap_2()
+            .text_xs()
+            .text_color(color)
+            .child(div().w(px(30.)).flex_shrink_0().child(mark))
+            .child(div().flex_1().min_w_0().truncate().child(step_name(*step)))
     }))
 }
 
@@ -194,8 +281,16 @@ fn guiding(model: &Entity<SessionModel>, cx: &App) -> Div {
     let theme = cx.theme();
     let m = model.read(cx);
     let (text, progress, detected) = match m.calib.guide.state() {
-        GuideState::Step { step, progress, detected } => (step_instruction(step), progress, detected),
-        GuideState::Finished => (t!("Mocap.Guide.Finished").to_string(), (m.calib.collected as f32 / SAMPLES_TARGET as f32).min(1.0), true),
+        GuideState::Step {
+            step,
+            progress,
+            detected,
+        } => (step_instruction(step), progress, detected),
+        GuideState::Finished => (
+            t!("Mocap.Guide.Finished").to_string(),
+            (m.calib.collected as f32 / SAMPLES_TARGET as f32).min(1.0),
+            true,
+        ),
     };
     let ready = m.calib.collected >= MIN_SAMPLES;
     let hint = match m.calib.guide.hint() {
@@ -204,17 +299,69 @@ fn guiding(model: &Entity<SessionModel>, cx: &App) -> Div {
         hint => hint.to_owned(),
     };
     section(t!("Mocap.Section.Guided").to_string(), cx)
-        .child(div().text_sm().font_weight(FontWeight::SEMIBOLD).child(text))
-        .child(div().h(px(6.)).w_full().bg(theme.border).child(div().h_full().w(relative(progress)).bg(if detected { theme.success } else { theme.accent })))
-        .child(div().text_xs().text_color(if detected { theme.success } else { theme.muted_foreground }).child(hint))
+        .child(
+            div()
+                .text_sm()
+                .font_weight(FontWeight::SEMIBOLD)
+                .child(text),
+        )
+        .child(div().h(px(6.)).w_full().bg(theme.border).child(
+            div().h_full().w(relative(progress)).bg(if detected {
+                theme.success
+            } else {
+                theme.accent
+            }),
+        ))
+        .child(
+            div()
+                .text_xs()
+                .text_color(if detected {
+                    theme.success
+                } else {
+                    theme.muted_foreground
+                })
+                .child(hint),
+        )
         .child(checklist(m, cx))
-        .child(note(t!("Mocap.Guide.Samples", count = m.calib.collected, target = SAMPLES_TARGET, min = MIN_SAMPLES).to_string(), cx))
+        .child(note(
+            t!(
+                "Mocap.Guide.Samples",
+                count = m.calib.collected,
+                target = SAMPLES_TARGET,
+                min = MIN_SAMPLES
+            )
+            .to_string(),
+            cx,
+        ))
         .child(
             h_flex()
                 .gap_1()
-                .child(action(model, "calib-skip", t!("Mocap.Button.SkipStep").to_string(), SessionModel::skip_calibration_step).ghost())
-                .when(ready, |row| row.child(action(model, "calib-solve", t!("Mocap.Button.SolveNow").to_string(), SessionModel::solve_camera_calibration)))
-                .child(action(model, "calib-cancel", t!("Mocap.Button.Cancel").to_string(), SessionModel::cancel_camera_calibration).ghost()),
+                .child(
+                    action(
+                        model,
+                        "calib-skip",
+                        t!("Mocap.Button.SkipStep").to_string(),
+                        SessionModel::skip_calibration_step,
+                    )
+                    .ghost(),
+                )
+                .when(ready, |row| {
+                    row.child(action(
+                        model,
+                        "calib-solve",
+                        t!("Mocap.Button.SolveNow").to_string(),
+                        SessionModel::solve_camera_calibration,
+                    ))
+                })
+                .child(
+                    action(
+                        model,
+                        "calib-cancel",
+                        t!("Mocap.Button.Cancel").to_string(),
+                        SessionModel::cancel_camera_calibration,
+                    )
+                    .ghost(),
+                ),
         )
 }
 
@@ -229,8 +376,16 @@ fn wand_guiding(model: &Entity<SessionModel>, cx: &App) -> Div {
         .wand_progress()
         .into_iter()
         .map(|(id, seen, coverage, status)| {
-            let color = if coverage >= 0.5 { theme.success } else { theme.warning };
-            let status_color = if status == "seeing the light" { theme.success } else { theme.muted_foreground };
+            let color = if coverage >= 0.5 {
+                theme.success
+            } else {
+                theme.warning
+            };
+            let status_color = if status == "seeing the light" {
+                theme.success
+            } else {
+                theme.muted_foreground
+            };
             v_flex()
                 .gap_0p5()
                 .child(
@@ -238,8 +393,20 @@ fn wand_guiding(model: &Entity<SessionModel>, cx: &App) -> Div {
                         .gap_2()
                         .text_xs()
                         .child(div().flex_1().min_w_0().truncate().child(id))
-                        .child(div().flex_shrink_0().child(t!("Mocap.Wand.Moments", count = seen).to_string()))
-                        .child(div().flex_shrink_0().text_color(color).child(t!("Mocap.Wand.OfImage", percent = format!("{:.0}", coverage * 100.0)).to_string())),
+                        .child(
+                            div()
+                                .flex_shrink_0()
+                                .child(t!("Mocap.Wand.Moments", count = seen).to_string()),
+                        )
+                        .child(
+                            div().flex_shrink_0().text_color(color).child(
+                                t!(
+                                    "Mocap.Wand.OfImage",
+                                    percent = format!("{:.0}", coverage * 100.0)
+                                )
+                                .to_string(),
+                            ),
+                        ),
                 )
                 .child(
                     div()
@@ -250,16 +417,54 @@ fn wand_guiding(model: &Entity<SessionModel>, cx: &App) -> Div {
         })
         .collect();
     section(t!("Mocap.Section.Wave").to_string(), cx)
-        .child(div().text_sm().font_weight(FontWeight::SEMIBOLD).child(t!("Mocap.Wand.Instructions").to_string()))
-        .child(div().h(px(6.)).w_full().bg(theme.border).child(div().h_full().w(relative(progress)).bg(theme.accent)))
-        .child(note(t!("Mocap.Wand.Progress", count = m.calib.collected, target = mocap_capture::WAND_SAMPLES_TARGET, min = mocap_capture::WAND_MIN_SAMPLES).to_string(), cx))
+        .child(
+            div()
+                .text_sm()
+                .font_weight(FontWeight::SEMIBOLD)
+                .child(t!("Mocap.Wand.Instructions").to_string()),
+        )
+        .child(
+            div()
+                .h(px(6.))
+                .w_full()
+                .bg(theme.border)
+                .child(div().h_full().w(relative(progress)).bg(theme.accent)),
+        )
+        .child(note(
+            t!(
+                "Mocap.Wand.Progress",
+                count = m.calib.collected,
+                target = mocap_capture::WAND_SAMPLES_TARGET,
+                min = mocap_capture::WAND_MIN_SAMPLES
+            )
+            .to_string(),
+            cx,
+        ))
         .children(rows)
         .child(note(t!("Mocap.Wand.Hint").to_string(), cx))
         .child(
             h_flex()
                 .gap_1()
-                .when(ready, |row| row.child(action(model, "wand-solve", t!("Mocap.Button.SolveNow").to_string(), SessionModel::solve_wand_calibration).primary()))
-                .child(action(model, "calib-cancel", t!("Mocap.Button.Cancel").to_string(), SessionModel::cancel_camera_calibration).ghost()),
+                .when(ready, |row| {
+                    row.child(
+                        action(
+                            model,
+                            "wand-solve",
+                            t!("Mocap.Button.SolveNow").to_string(),
+                            SessionModel::solve_wand_calibration,
+                        )
+                        .primary(),
+                    )
+                })
+                .child(
+                    action(
+                        model,
+                        "calib-cancel",
+                        t!("Mocap.Button.Cancel").to_string(),
+                        SessionModel::cancel_camera_calibration,
+                    )
+                    .ghost(),
+                ),
         )
 }
 
@@ -267,22 +472,74 @@ fn result(model: &Entity<SessionModel>, cx: &App) -> Div {
     let theme = cx.theme();
     let m = model.read(cx);
     let checks = m.calib.checks.iter().map(|check| {
-        let (mark, color) = if check.passed { (t!("Mocap.Check.Pass").to_string(), theme.success) } else { (t!("Mocap.Check.Fail").to_string(), theme.danger) };
-        h_flex().gap_2().items_start().text_xs().child(div().w(px(32.)).flex_shrink_0().text_color(color).child(mark)).child(div().flex_1().min_w_0().child(format!("{}: {}", check_name(check.name), check.detail)))
+        let (mark, color) = if check.passed {
+            (t!("Mocap.Check.Pass").to_string(), theme.success)
+        } else {
+            (t!("Mocap.Check.Fail").to_string(), theme.danger)
+        };
+        h_flex()
+            .gap_2()
+            .items_start()
+            .text_xs()
+            .child(
+                div()
+                    .w(px(32.))
+                    .flex_shrink_0()
+                    .text_color(color)
+                    .child(mark),
+            )
+            .child(div().flex_1().min_w_0().child(format!(
+                "{}: {}",
+                check_name(check.name),
+                check.detail
+            )))
     });
     section(t!("Mocap.Section.Result").to_string(), cx)
-        .child(div().text_sm().font_weight(FontWeight::SEMIBOLD).text_color(theme.success).child(m.calibration_summary().unwrap_or_default()))
+        .child(
+            div()
+                .text_sm()
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(theme.success)
+                .child(m.calibration_summary().unwrap_or_default()),
+        )
         .when_some(m.camera_rig.as_ref(), |col, rig| {
-            let per_camera: Vec<String> = rig.cameras.iter().zip(&rig.per_camera_rms).map(|(c, r)| format!("{} {:.1}px", c.id, r)).collect();
+            let per_camera: Vec<String> = rig
+                .cameras
+                .iter()
+                .zip(&rig.per_camera_rms)
+                .map(|(c, r)| format!("{} {:.1}px", c.id, r))
+                .collect();
             let detail = if rig.samples == 0 {
-                t!("Mocap.Result.Cameras", count = rig.cameras.len(), spread = format!("{:.0}", rig.parallax_deg)).to_string()
+                t!(
+                    "Mocap.Result.Cameras",
+                    count = rig.cameras.len(),
+                    spread = format!("{:.0}", rig.parallax_deg)
+                )
+                .to_string()
             } else {
-                t!("Mocap.Result.Samples", count = rig.samples, spread = format!("{:.0}", rig.parallax_deg), cameras = per_camera.join(", ")).to_string()
+                t!(
+                    "Mocap.Result.Samples",
+                    count = rig.samples,
+                    spread = format!("{:.0}", rig.parallax_deg),
+                    cameras = per_camera.join(", ")
+                )
+                .to_string()
             };
-            col.child(note(detail, cx)).children(rig.notes.iter().map(|n| note(*n, cx)))
+            col.child(note(detail, cx))
+                .children(rig.notes.iter().map(|n| note(*n, cx)))
         })
         .children(checks)
-        .child(h_flex().gap_1().child(action(model, "calib-redo", t!("Mocap.Button.ChangeSetup").to_string(), SessionModel::forget_to_setup).ghost()))
+        .child(
+            h_flex().gap_1().child(
+                action(
+                    model,
+                    "calib-redo",
+                    t!("Mocap.Button.ChangeSetup").to_string(),
+                    SessionModel::forget_to_setup,
+                )
+                .ghost(),
+            ),
+        )
 }
 
 impl SetupPanel {
@@ -290,22 +547,36 @@ impl SetupPanel {
         let theme = cx.theme();
         let m = self.model.read(cx);
         let wand = m.calib.method == CalibrationMethod::Wand;
-        let ready = if wand { m.video_camera_count() } else { m.tracked_camera_count() };
-                let (text, color) = match ready {
+        let ready = if wand {
+            m.video_camera_count()
+        } else {
+            m.tracked_camera_count()
+        };
+        let (text, color) = match ready {
             0 if wand => (t!("Mocap.Ready.NoneRunning").to_string(), theme.warning),
             0 => (t!("Mocap.Ready.NoneTracking").to_string(), theme.warning),
             1 if wand => (t!("Mocap.Ready.OneRunning").to_string(), theme.warning),
             1 => (t!("Mocap.Ready.OneTracking").to_string(), theme.warning),
-            n if wand => (t!("Mocap.Ready.ManyRunning", count = n).to_string(), theme.success),
-            n => (t!("Mocap.Ready.ManyTracking", count = n).to_string(), theme.success),
+            n if wand => (
+                t!("Mocap.Ready.ManyRunning", count = n).to_string(),
+                theme.success,
+            ),
+            n => (
+                t!("Mocap.Ready.ManyTracking", count = n).to_string(),
+                theme.success,
+            ),
         };
-        section(t!("Mocap.Section.Cameras").to_string(), cx).child(div().text_xs().text_color(color).child(text))
+        section(t!("Mocap.Section.Cameras").to_string(), cx)
+            .child(div().text_xs().text_color(color).child(text))
     }
 
     fn method_section(&self, cx: &mut Context<Self>) -> Div {
         let (current, locked, failure) = {
             let m = self.model.read(cx);
-            let locked = matches!(m.calib.phase, CalibrationPhase::Guiding | CalibrationPhase::Solving);
+            let locked = matches!(
+                m.calib.phase,
+                CalibrationPhase::Guiding | CalibrationPhase::Solving
+            );
             let failure = match &m.calib.phase {
                 CalibrationPhase::Failed(reason) => Some(reason.clone()),
                 _ => None,
@@ -316,9 +587,13 @@ impl SetupPanel {
         let theme = cx.theme().clone();
         section(t!("Mocap.Section.Method").to_string(), cx)
             .child(method_picker(&self.model, current, locked))
-            .when_some(diagram.image(), |col, image| col.child(picture(&self.model, diagram, image)))
+            .when_some(diagram.image(), |col, image| {
+                col.child(picture(&self.model, diagram, image))
+            })
             .child(note(text, cx))
-            .when_some(failure, |col, reason| col.child(div().text_xs().text_color(theme.danger).child(reason)))
+            .when_some(failure, |col, reason| {
+                col.child(div().text_xs().text_color(theme.danger).child(reason))
+            })
     }
 
     fn layout_section(&self, cx: &mut Context<Self>) -> Div {
@@ -329,12 +604,37 @@ impl SetupPanel {
         let weak = cx.entity().downgrade();
         let space = Diagram::Space.image().filter(|_| self.show_space);
         section(t!("Mocap.Section.Distances").to_string(), cx)
-            .child(number(&self.model, t!("Mocap.Layout.Distance").to_string(), format!("{distance:.1} m"), "d", (0.25, 0.0, 0.0), cx))
-            .child(number(&self.model, t!("Mocap.Layout.LensHeight").to_string(), format!("{height:.2} m"), "h", (0.0, 0.1, 0.0), cx))
-            .child(number(&self.model, t!("Mocap.Layout.Fov").to_string(), format!("{fov:.0} deg"), "f", (0.0, 0.0, 5.0), cx))
+            .child(number(
+                &self.model,
+                t!("Mocap.Layout.Distance").to_string(),
+                format!("{distance:.1} m"),
+                "d",
+                (0.25, 0.0, 0.0),
+                cx,
+            ))
+            .child(number(
+                &self.model,
+                t!("Mocap.Layout.LensHeight").to_string(),
+                format!("{height:.2} m"),
+                "h",
+                (0.0, 0.1, 0.0),
+                cx,
+            ))
+            .child(number(
+                &self.model,
+                t!("Mocap.Layout.Fov").to_string(),
+                format!("{fov:.0} deg"),
+                "f",
+                (0.0, 0.0, 5.0),
+                cx,
+            ))
             .child(
                 Button::new("space-toggle")
-                    .label(if self.show_space { t!("Mocap.Layout.HideSpace").to_string() } else { t!("Mocap.Layout.ShowSpace").to_string() })
+                    .label(if self.show_space {
+                        t!("Mocap.Layout.HideSpace").to_string()
+                    } else {
+                        t!("Mocap.Layout.ShowSpace").to_string()
+                    })
                     .ghost()
                     .xsmall()
                     .on_click(move |_, _, cx| {
@@ -345,7 +645,9 @@ impl SetupPanel {
                         .ok();
                     }),
             )
-            .when_some(space, |col, image| col.child(picture(&self.model, Diagram::Space, image)))
+            .when_some(space, |col, image| {
+                col.child(picture(&self.model, Diagram::Space, image))
+            })
     }
 
     /// The one measurement the light method needs: how far apart two cameras are, which sets the size of the space.
@@ -353,12 +655,16 @@ impl SetupPanel {
         let m = self.model.read(cx);
         let nudge = |id: &'static str, label: &'static str, delta: f64| {
             let handle = self.model.clone();
-            Button::new(id).label(label).ghost().xsmall().on_click(move |_, _, cx| {
-                handle.update(cx, |m, cx| {
-                    m.adjust_wand_distance(delta);
-                    cx.notify();
-                });
-            })
+            Button::new(id)
+                .label(label)
+                .ghost()
+                .xsmall()
+                .on_click(move |_, _, cx| {
+                    handle.update(cx, |m, cx| {
+                        m.adjust_wand_distance(delta);
+                        cx.notify();
+                    });
+                })
         };
         section(t!("Mocap.Section.Size").to_string(), cx)
             .child(note(t!("Mocap.Size.Help").to_string(), cx))
@@ -367,25 +673,65 @@ impl SetupPanel {
                     .gap_1()
                     .items_center()
                     .text_xs()
-                    .child(div().w(px(96.)).flex_shrink_0().text_color(cx.theme().muted_foreground).child(t!("Mocap.Size.OneToTwo").to_string()))
+                    .child(
+                        div()
+                            .w(px(96.))
+                            .flex_shrink_0()
+                            .text_color(cx.theme().muted_foreground)
+                            .child(t!("Mocap.Size.OneToTwo").to_string()),
+                    )
                     .child(nudge("wd-", "-", -0.1))
-                    .child(div().w(px(56.)).flex_shrink_0().whitespace_nowrap().text_center().child(format!("{:.2} m", m.calib.wand_distance)))
+                    .child(
+                        div()
+                            .w(px(56.))
+                            .flex_shrink_0()
+                            .whitespace_nowrap()
+                            .text_center()
+                            .child(format!("{:.2} m", m.calib.wand_distance)),
+                    )
                     .child(nudge("wd+", "+", 0.1)),
             )
     }
 
     fn start_section(&self, cx: &App) -> Div {
-        let layout = matches!(self.model.read(cx).calib.method, CalibrationMethod::Layout(_));
+        let layout = matches!(
+            self.model.read(cx).calib.method,
+            CalibrationMethod::Layout(_)
+        );
         let wand = self.model.read(cx).calib.method == CalibrationMethod::Wand;
-        let step = if layout { t!("Mocap.Section.Place").to_string() } else if wand { t!("Mocap.Section.WaveStep").to_string() } else { t!("Mocap.Section.Calibrate").to_string() };
+        let step = if layout {
+            t!("Mocap.Section.Place").to_string()
+        } else if wand {
+            t!("Mocap.Section.WaveStep").to_string()
+        } else {
+            t!("Mocap.Section.Calibrate").to_string()
+        };
         section(step, cx)
             .child(note(t!("Mocap.Start.Order").to_string(), cx))
             .child(h_flex().gap_1().child(if layout {
-                action(&self.model, "calib-apply", t!("Mocap.Button.PlaceCameras").to_string(), SessionModel::apply_camera_layout).primary()
+                action(
+                    &self.model,
+                    "calib-apply",
+                    t!("Mocap.Button.PlaceCameras").to_string(),
+                    SessionModel::apply_camera_layout,
+                )
+                .primary()
             } else if wand {
-                action(&self.model, "calib-wand", t!("Mocap.Button.StartWaving").to_string(), SessionModel::start_wand_calibration).primary()
+                action(
+                    &self.model,
+                    "calib-wand",
+                    t!("Mocap.Button.StartWaving").to_string(),
+                    SessionModel::start_wand_calibration,
+                )
+                .primary()
             } else {
-                action(&self.model, "calib-start", t!("Mocap.Button.StartGuided").to_string(), SessionModel::start_camera_calibration).primary()
+                action(
+                    &self.model,
+                    "calib-start",
+                    t!("Mocap.Button.StartGuided").to_string(),
+                    SessionModel::start_camera_calibration,
+                )
+                .primary()
             }))
     }
 
@@ -399,9 +745,15 @@ impl SetupPanel {
             .filter(|s| s.has_poses() && s.running())
             .map(|s| {
                 let id = s.descriptor.id.as_str();
-                let estimate = m.sync_report.iter().find(|(i, _)| i == id).and_then(|(_, e)| *e);
+                let estimate = m
+                    .sync_report
+                    .iter()
+                    .find(|(i, _)| i == id)
+                    .and_then(|(_, e)| *e);
                 let text = match estimate {
-                    _ if m.clock_offset(id) != 0.0 => format!("{:+.0} ms", m.clock_offset(id) * 1000.0),
+                    _ if m.clock_offset(id) != 0.0 => {
+                        format!("{:+.0} ms", m.clock_offset(id) * 1000.0)
+                    }
                     Some(_) => t!("Mocap.Clocks.NoMatch").to_string(),
                     None if m.sync_report.is_empty() => t!("Mocap.Clocks.NotAligned").to_string(),
                     None => t!("Mocap.Clocks.NoMovement").to_string(),
@@ -409,8 +761,19 @@ impl SetupPanel {
                 h_flex()
                     .gap_2()
                     .text_xs()
-                    .child(div().flex_1().min_w_0().truncate().child(s.descriptor.label.clone()))
-                    .child(div().flex_shrink_0().text_color(theme.muted_foreground).child(text))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .truncate()
+                            .child(s.descriptor.label.clone()),
+                    )
+                    .child(
+                        div()
+                            .flex_shrink_0()
+                            .text_color(theme.muted_foreground)
+                            .child(text),
+                    )
             })
             .collect();
         section(t!("Mocap.Section.Clocks").to_string(), cx)
@@ -419,15 +782,33 @@ impl SetupPanel {
             .child(
                 h_flex()
                     .gap_1()
-                    .child(action(&self.model, "clock-align", t!("Mocap.Button.AlignClocks").to_string(), SessionModel::align_clocks).ghost())
-                    .child(action(&self.model, "clock-reset", t!("Mocap.Button.Reset").to_string(), SessionModel::reset_clocks).ghost()),
+                    .child(
+                        action(
+                            &self.model,
+                            "clock-align",
+                            t!("Mocap.Button.AlignClocks").to_string(),
+                            SessionModel::align_clocks,
+                        )
+                        .ghost(),
+                    )
+                    .child(
+                        action(
+                            &self.model,
+                            "clock-reset",
+                            t!("Mocap.Button.Reset").to_string(),
+                            SessionModel::reset_clocks,
+                        )
+                        .ghost(),
+                    ),
             )
     }
 
     fn pose_section(&self, cx: &App) -> Div {
         let m = self.model.read(cx);
         let state = match (&m.calibration, m.calibration.as_ref().map(|c| c.scale)) {
-            (Some(_), Some(scale)) => t!("Mocap.Neutral.Taken", scale = format!("{scale:.3}")).to_string(),
+            (Some(_), Some(scale)) => {
+                t!("Mocap.Neutral.Taken", scale = format!("{scale:.3}")).to_string()
+            }
             _ => t!("Mocap.Neutral.None").to_string(),
         };
         section(t!("Mocap.Section.Neutral").to_string(), cx)
@@ -436,8 +817,24 @@ impl SetupPanel {
             .child(
                 h_flex()
                     .gap_1()
-                    .child(action(&self.model, "pose-take", t!("Mocap.Button.TakeTPose").to_string(), SessionModel::calibrate).ghost())
-                    .child(action(&self.model, "pose-clear", t!("Mocap.Inspector.Clear").to_string(), SessionModel::clear_calibration).ghost()),
+                    .child(
+                        action(
+                            &self.model,
+                            "pose-take",
+                            t!("Mocap.Button.TakeTPose").to_string(),
+                            SessionModel::calibrate,
+                        )
+                        .ghost(),
+                    )
+                    .child(
+                        action(
+                            &self.model,
+                            "pose-clear",
+                            t!("Mocap.Inspector.Clear").to_string(),
+                            SessionModel::clear_calibration,
+                        )
+                        .ghost(),
+                    ),
             )
     }
 }
@@ -456,11 +853,17 @@ impl Panel for SetupPanel {
     }
 
     fn title(&self, _window: &Window, _cx: &App) -> AnyElement {
-        div().text_sm().child(t!("Mocap.Panel.Setup").to_string()).into_any_element()
+        div()
+            .text_sm()
+            .child(t!("Mocap.Panel.Setup").to_string())
+            .into_any_element()
     }
 
     fn dump(&self, _cx: &App) -> ui::dock::PanelState {
-        ui::dock::PanelState { panel_name: self.panel_name().to_string(), ..Default::default() }
+        ui::dock::PanelState {
+            panel_name: self.panel_name().to_string(),
+            ..Default::default()
+        }
     }
 
     fn inner_padding(&self, _cx: &App) -> bool {
@@ -472,13 +875,29 @@ impl Render for SetupPanel {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let (phase, calibrated, layout, method) = {
             let m = self.model.read(cx);
-            (m.calib.phase.clone(), m.camera_rig.is_some(), matches!(m.calib.method, CalibrationMethod::Layout(_)), m.calib.method)
+            (
+                m.calib.phase.clone(),
+                m.camera_rig.is_some(),
+                matches!(m.calib.method, CalibrationMethod::Layout(_)),
+                m.calib.method,
+            )
         };
-        let column = v_flex().id("mocap-setup-scroll").size_full().overflow_x_hidden().overflow_y_scroll().bg(cx.theme().background).child(self.cameras_section(cx));
+        let column = v_flex()
+            .id("mocap-setup-scroll")
+            .size_full()
+            .overflow_x_hidden()
+            .overflow_y_scroll()
+            .bg(cx.theme().background)
+            .child(self.cameras_section(cx));
         let column = match phase {
-            CalibrationPhase::Guiding if method == CalibrationMethod::Wand => column.child(wand_guiding(&self.model, cx)),
+            CalibrationPhase::Guiding if method == CalibrationMethod::Wand => {
+                column.child(wand_guiding(&self.model, cx))
+            }
             CalibrationPhase::Guiding => column.child(guiding(&self.model, cx)),
-            CalibrationPhase::Solving => column.child(section(t!("Mocap.Section.Calibrating").to_string(), cx).child(note(t!("Mocap.Guide.Solving").to_string(), cx))),
+            CalibrationPhase::Solving => column.child(
+                section(t!("Mocap.Section.Calibrating").to_string(), cx)
+                    .child(note(t!("Mocap.Guide.Solving").to_string(), cx)),
+            ),
             CalibrationPhase::Done => column.child(result(&self.model, cx)),
             CalibrationPhase::Idle if calibrated => column.child(result(&self.model, cx)),
             _ => {
@@ -493,7 +912,9 @@ impl Render for SetupPanel {
                 column.child(self.start_section(cx))
             }
         };
-        column.child(self.clocks_section(cx)).child(self.pose_section(cx))
+        column
+            .child(self.clocks_section(cx))
+            .child(self.pose_section(cx))
     }
 }
 

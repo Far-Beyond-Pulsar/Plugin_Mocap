@@ -37,7 +37,11 @@ pub struct CameraMode {
 
 impl Default for CameraMode {
     fn default() -> Self {
-        Self { width: 1280, height: 720, fps: 30 }
+        Self {
+            width: 1280,
+            height: 720,
+            fps: 30,
+        }
     }
 }
 
@@ -50,7 +54,10 @@ pub fn enumerate_cameras() -> Result<Vec<CameraInfo>, CaptureError> {
     })?;
     Ok(cameras
         .into_iter()
-        .map(|c| CameraInfo { index: c.index().to_string(), name: c.human_name() })
+        .map(|c| CameraInfo {
+            index: c.index().to_string(),
+            name: c.human_name(),
+        })
         .collect())
 }
 
@@ -65,20 +72,39 @@ pub struct CameraSource {
 impl CameraSource {
     /// A source for `info` asking for `mode`.
     pub fn new(info: CameraInfo, mode: CameraMode) -> Self {
-        Self { info, mode, shared: SourceShared::new(), handle: None }
+        Self {
+            info,
+            mode,
+            shared: SourceShared::new(),
+            handle: None,
+        }
     }
 }
 
 fn open(info: &CameraInfo, mode: CameraMode) -> Result<Camera, String> {
-    let index = info.index.parse::<u32>().map(CameraIndex::Index).unwrap_or_else(|_| CameraIndex::String(info.index.clone()));
-    let wanted = CameraFormat::new(Resolution::new(mode.width, mode.height), FrameFormat::MJPEG, mode.fps);
+    let index = info
+        .index
+        .parse::<u32>()
+        .map(CameraIndex::Index)
+        .unwrap_or_else(|_| CameraIndex::String(info.index.clone()));
+    let wanted = CameraFormat::new(
+        Resolution::new(mode.width, mode.height),
+        FrameFormat::MJPEG,
+        mode.fps,
+    );
     let requested = RequestedFormat::new::<RgbAFormat>(RequestedFormatType::Closest(wanted));
     let mut camera = Camera::new(index, requested).map_err(|e| e.to_string())?;
     camera.open_stream().map_err(|e| e.to_string())?;
     Ok(camera)
 }
 
-fn run(info: CameraInfo, mode: CameraMode, sink: SourceSink, shared: Arc<SourceShared>, ctx: &TaskContext) {
+fn run(
+    info: CameraInfo,
+    mode: CameraMode,
+    sink: SourceSink,
+    shared: Arc<SourceShared>,
+    ctx: &TaskContext,
+) {
     let mut camera = match open(&info, mode) {
         Ok(camera) => camera,
         Err(reason) => {
@@ -92,7 +118,10 @@ fn run(info: CameraInfo, mode: CameraMode, sink: SourceSink, shared: Arc<SourceS
     let mut failing = false;
     while !ctx.is_cancelled() {
         ctx.heartbeat();
-        let decoded = camera.frame().map_err(|e| e.to_string()).and_then(|buffer| decode(&buffer));
+        let decoded = camera
+            .frame()
+            .map_err(|e| e.to_string())
+            .and_then(|buffer| decode(&buffer));
         match decoded {
             Ok(image) => {
                 let (width, height) = image.dimensions();
@@ -141,7 +170,9 @@ impl CaptureSource for CameraSource {
         self.shared.set_state(SourceState::Starting);
         let (info, mode, shared) = (self.info.clone(), self.mode, Arc::clone(&self.shared));
         let title = format!("Camera: {}", info.name);
-        self.handle = Some(spawn_capture_loop(&title, "camera", move |ctx| run(info, mode, sink, shared, ctx))?);
+        self.handle = Some(spawn_capture_loop(&title, "camera", move |ctx| {
+            run(info, mode, sink, shared, ctx)
+        })?);
         Ok(())
     }
 
@@ -173,5 +204,7 @@ fn decode(buffer: &nokhwa::Buffer) -> Result<image::RgbaImage, String> {
             .map(|decoded| decoded.to_rgba8())
             .map_err(|e| format!("MJPEG frame did not decode: {e}"));
     }
-    buffer.decode_image::<RgbAFormat>().map_err(|e| e.to_string())
+    buffer
+        .decode_image::<RgbAFormat>()
+        .map_err(|e| e.to_string())
 }

@@ -100,7 +100,13 @@ impl Take {
     /// An empty take for `rig`.
     pub fn new(meta: TakeMeta, rig: RigProfile) -> Self {
         let columns = vec![Vec::new(); rig.columns()];
-        Self { meta, rig, calibration: None, markers: Vec::new(), columns }
+        Self {
+            meta,
+            rig,
+            calibration: None,
+            markers: Vec::new(),
+            columns,
+        }
     }
 
     /// Number of frames.

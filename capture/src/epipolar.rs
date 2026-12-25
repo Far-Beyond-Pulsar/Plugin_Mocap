@@ -52,8 +52,17 @@ pub fn essential_8pt(a: &[[f64; 2]], b: &[[f64; 2]]) -> Option<Matrix3<f64>> {
     }
     let svd = SVD::new(rows, false, true);
     let v_t = svd.v_t?;
-    let (index, _) = svd.singular_values.iter().enumerate().min_by(|x, y| x.1.total_cmp(y.1))?;
-    let e = Matrix3::from_row_slice(&v_t.row(index.min(v_t.nrows() - 1)).iter().copied().collect::<Vec<_>>());
+    let (index, _) = svd
+        .singular_values
+        .iter()
+        .enumerate()
+        .min_by(|x, y| x.1.total_cmp(y.1))?;
+    let e = Matrix3::from_row_slice(
+        &v_t.row(index.min(v_t.nrows() - 1))
+            .iter()
+            .copied()
+            .collect::<Vec<_>>(),
+    );
     // Enforce two equal singular values and a zero third.
     let svd = SVD::new(e, true, true);
     let (u, v_t) = (svd.u?, svd.v_t?);
@@ -78,7 +87,13 @@ pub fn sampson(e: &Matrix3<f64>, a: [f64; 2], b: [f64; 2]) -> f64 {
 /// within `threshold` (normalised units). `iterations` is a floor: it keeps drawing, up to
 /// [`MAX_ITERATIONS`], until it is 99.5 percent sure a sample of eight clean correspondences
 /// was drawn (so data with few inliers gets many more tries than clean data).
-pub fn essential_ransac(a: &[[f64; 2]], b: &[[f64; 2]], threshold: f64, iterations: usize, rng: &mut Rng) -> Option<(Matrix3<f64>, Vec<bool>)> {
+pub fn essential_ransac(
+    a: &[[f64; 2]],
+    b: &[[f64; 2]],
+    threshold: f64,
+    iterations: usize,
+    rng: &mut Rng,
+) -> Option<(Matrix3<f64>, Vec<bool>)> {
     let n = a.len().min(b.len());
     if n < 12 {
         return None;
@@ -90,8 +105,12 @@ pub fn essential_ransac(a: &[[f64; 2]], b: &[[f64; 2]], threshold: f64, iteratio
         tried += 1;
         let picks: Vec<usize> = (0..8).map(|_| rng.below(n)).collect();
         let (sa, sb): (Vec<_>, Vec<_>) = picks.iter().map(|&i| (a[i], b[i])).unzip();
-        let Some(e) = essential_8pt(&sa, &sb) else { continue };
-        let count = (0..n).filter(|&i| sampson(&e, a[i], b[i]) < threshold).count();
+        let Some(e) = essential_8pt(&sa, &sb) else {
+            continue;
+        };
+        let count = (0..n)
+            .filter(|&i| sampson(&e, a[i], b[i]) < threshold)
+            .count();
         if best.as_ref().is_none_or(|(_, c)| count > *c) {
             best = Some((e, count));
             // Tries needed so that, with the inlier ratio seen so far, a clean sample of eight
@@ -102,16 +121,22 @@ pub fn essential_ransac(a: &[[f64; 2]], b: &[[f64; 2]], threshold: f64, iteratio
         }
     }
     let (e, _) = best?;
-    let inliers: Vec<bool> = (0..n).map(|i| sampson(&e, a[i], b[i]) < threshold).collect();
+    let inliers: Vec<bool> = (0..n)
+        .map(|i| sampson(&e, a[i], b[i]) < threshold)
+        .collect();
     let (ia, ib): (Vec<_>, Vec<_>) = (0..n).filter(|&i| inliers[i]).map(|i| (a[i], b[i])).unzip();
     let refit = essential_8pt(&ia, &ib).unwrap_or(e);
-    let inliers = (0..n).map(|i| sampson(&refit, a[i], b[i]) < threshold).collect();
+    let inliers = (0..n)
+        .map(|i| sampson(&refit, a[i], b[i]) < threshold)
+        .collect();
     Some((refit, inliers))
 }
 
 /// A point seen by several cameras, triangulated by the weighted DLT. Each view
 /// is `(R, t, normalised point, weight)` with `x_cam = R * X + t`.
-pub fn triangulate(views: &[(&Matrix3<f64>, &Vector3<f64>, [f64; 2], f64)]) -> Option<Vector3<f64>> {
+pub fn triangulate(
+    views: &[(&Matrix3<f64>, &Vector3<f64>, [f64; 2], f64)],
+) -> Option<Vector3<f64>> {
     if views.len() < 2 {
         return None;
     }
@@ -127,7 +152,11 @@ pub fn triangulate(views: &[(&Matrix3<f64>, &Vector3<f64>, [f64; 2], f64)]) -> O
     }
     let svd = SVD::new(rows, false, true);
     let v_t = svd.v_t?;
-    let (index, _) = svd.singular_values.iter().enumerate().min_by(|x, y| x.1.total_cmp(y.1))?;
+    let (index, _) = svd
+        .singular_values
+        .iter()
+        .enumerate()
+        .min_by(|x, y| x.1.total_cmp(y.1))?;
     let h = v_t.row(index.min(v_t.nrows() - 1));
     (h[3].abs() > 1e-12).then(|| Vector3::new(h[0] / h[3], h[1] / h[3], h[2] / h[3]))
 }
@@ -145,12 +174,22 @@ fn candidates(e: &Matrix3<f64>) -> Option<[RelativePose; 4]> {
     let w = Matrix3::new(0.0, -1.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0);
     let (r1, r2) = (u * w * v_t, u * w.transpose() * v_t);
     let t: Vector3<f64> = u.column(2).into();
-    Some([RelativePose { r: r1, t }, RelativePose { r: r1, t: -t }, RelativePose { r: r2, t }, RelativePose { r: r2, t: -t }])
+    Some([
+        RelativePose { r: r1, t },
+        RelativePose { r: r1, t: -t },
+        RelativePose { r: r2, t },
+        RelativePose { r: r2, t: -t },
+    ])
 }
 
 /// The relative pose of the camera pair that puts the inliers in front of both
 /// cameras (the cheirality test), with the number of points that pass.
-pub fn recover_pose(e: &Matrix3<f64>, a: &[[f64; 2]], b: &[[f64; 2]], inliers: &[bool]) -> Option<(RelativePose, usize)> {
+pub fn recover_pose(
+    e: &Matrix3<f64>,
+    a: &[[f64; 2]],
+    b: &[[f64; 2]],
+    inliers: &[bool],
+) -> Option<(RelativePose, usize)> {
     let identity = (Matrix3::<f64>::identity(), Vector3::<f64>::zeros());
     candidates(e)?
         .into_iter()
@@ -158,7 +197,10 @@ pub fn recover_pose(e: &Matrix3<f64>, a: &[[f64; 2]], b: &[[f64; 2]], inliers: &
             let count = (0..a.len().min(b.len()))
                 .filter(|&i| inliers.get(i).copied().unwrap_or(true))
                 .filter(|&i| {
-                    let x = triangulate(&[(&identity.0, &identity.1, a[i], 1.0), (&pose.r, &pose.t, b[i], 1.0)]);
+                    let x = triangulate(&[
+                        (&identity.0, &identity.1, a[i], 1.0),
+                        (&pose.r, &pose.t, b[i], 1.0),
+                    ]);
                     x.is_some_and(|x| x[2] > 0.0 && (pose.r * x + pose.t)[2] > 0.0)
                 })
                 .count();
@@ -171,4 +213,3 @@ pub fn recover_pose(e: &Matrix3<f64>, a: &[[f64; 2]], b: &[[f64; 2]], inliers: &
 pub fn rotation_from_vector(v: Vector3<f64>) -> Matrix3<f64> {
     *Rotation3::from_scaled_axis(v).matrix()
 }
-

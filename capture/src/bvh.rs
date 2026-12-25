@@ -27,27 +27,39 @@ struct Pose {
 /// `take` from its first sample on, with every gap filled: between two samples it goes from one to the other, and before
 /// the first and after the last it stands still. A channel without any sample keeps none.
 fn without_gaps(take: &Take) -> Take {
-    let mut whole = Take { calibration: take.calibration.clone(), ..Take::new(take.meta.clone(), take.rig.clone()) };
+    let mut whole = Take {
+        calibration: take.calibration.clone(),
+        ..Take::new(take.meta.clone(), take.rig.clone())
+    };
     let seen = |frame: &usize| take.columns.iter().any(|column| column[*frame].is_finite());
-    let first = (0..take.frame_count()).find(seen).unwrap_or(take.frame_count());
+    let first = (0..take.frame_count())
+        .find(seen)
+        .unwrap_or(take.frame_count());
     for (to, from) in whole.columns.iter_mut().zip(&take.columns) {
         to.extend_from_slice(&from[first..]);
     }
     for (channel, at) in take.rig.channels.iter().zip(take.rig.column_offsets()) {
         let columns = &mut whole.columns[at..at + channel.kind.width()];
-        let known: Vec<usize> = (0..columns[0].len()).filter(|&f| columns.iter().all(|c| c[f].is_finite())).collect();
-        let (Some(&start), Some(&end)) = (known.first(), known.last()) else { continue };
+        let known: Vec<usize> = (0..columns[0].len())
+            .filter(|&f| columns.iter().all(|c| c[f].is_finite()))
+            .collect();
+        let (Some(&start), Some(&end)) = (known.first(), known.last()) else {
+            continue;
+        };
         for column in &mut *columns {
             let (before, after) = (column[start], column[end]);
             column[..start].fill(before);
             column[end..].fill(after);
         }
         for gap in known.windows(2).filter(|pair| pair[1] - pair[0] > 1) {
-            let [a, b] = [gap[0], gap[1]].map(|f| columns.iter().map(|c| c[f]).collect::<Vec<f32>>());
+            let [a, b] =
+                [gap[0], gap[1]].map(|f| columns.iter().map(|c| c[f]).collect::<Vec<f32>>());
             for frame in gap[0] + 1..gap[1] {
                 let share = (frame - gap[0]) as f32 / (gap[1] - gap[0]) as f32;
                 let between: Vec<f32> = match channel.kind {
-                    ChannelKind::Rotation4 => nlerp([a[0], a[1], a[2], a[3]], [b[0], b[1], b[2], b[3]], share).to_vec(),
+                    ChannelKind::Rotation4 => {
+                        nlerp([a[0], a[1], a[2], a[3]], [b[0], b[1], b[2], b[3]], share).to_vec()
+                    }
                     _ => a.iter().zip(&b).map(|(a, b)| a + (b - a) * share).collect(),
                 };
                 for (column, value) in columns.iter_mut().zip(between) {
@@ -90,14 +102,21 @@ pub fn take_to_bvh(take: &Take, character: &Character) -> Result<String, String>
 
     let mut text = String::from("HIERARCHY\n");
     write_bone(&mut text, character, &bones, 0, 0, size);
-    let _ = write!(text, "MOTION\nFrames: {}\nFrame Time: {:.7}\n", held.len(), 1.0 / take.meta.fps());
+    let _ = write!(
+        text,
+        "MOTION\nFrames: {}\nFrame Time: {:.7}\n",
+        held.len(),
+        1.0 / take.meta.fps()
+    );
     for pose in held {
         let pose = &poses[pose];
         let hips = pose.hips;
         let _ = write!(text, "{:.5} {:.5} {:.5}", hips.x, hips.y, hips.z);
         // The order the hierarchy lists them in: depth first, as `bones` is.
         for &(bone, parent) in &bones {
-            let turn = parent.map_or(pose.turns[bone], |parent| pose.turns[parent].inverse() * pose.turns[bone]);
+            let turn = parent.map_or(pose.turns[bone], |parent| {
+                pose.turns[parent].inverse() * pose.turns[bone]
+            });
             let [z, x, y] = angles(&turn);
             let _ = write!(text, " {z:.4} {x:.4} {y:.4}");
         }
@@ -107,12 +126,29 @@ pub fn take_to_bvh(take: &Take, character: &Character) -> Result<String, String>
 }
 
 /// Bone `at` of `bones` and everything below it.
-fn write_bone(text: &mut String, character: &Character, bones: &[(usize, Option<usize>)], at: usize, depth: usize, size: f64) {
+fn write_bone(
+    text: &mut String,
+    character: &Character,
+    bones: &[(usize, Option<usize>)],
+    at: usize,
+    depth: usize,
+    size: f64,
+) {
     let (bone, parent) = bones[at];
     let tab = "\t".repeat(depth);
-    let offset = parent.map_or_else(Vector3::zeros, |parent| character.rest_offset(parent, bone) * size);
-    let (kind, moves, count) = if parent.is_none() { ("ROOT", "Xposition Yposition Zposition ", 6) } else { ("JOINT", "", 3) };
-    let name: String = character.bone_name(bone).split_whitespace().collect::<Vec<_>>().join("_");
+    let offset = parent.map_or_else(Vector3::zeros, |parent| {
+        character.rest_offset(parent, bone) * size
+    });
+    let (kind, moves, count) = if parent.is_none() {
+        ("ROOT", "Xposition Yposition Zposition ", 6)
+    } else {
+        ("JOINT", "", 3)
+    };
+    let name: String = character
+        .bone_name(bone)
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join("_");
     let _ = write!(
         text,
         "{tab}{kind} {name}\n{tab}{{\n{tab}\tOFFSET {:.5} {:.5} {:.5}\n{tab}\tCHANNELS {count} {moves}Zrotation Xrotation Yrotation\n",
@@ -127,7 +163,11 @@ fn write_bone(text: &mut String, character: &Character, bones: &[(usize, Option<
     }
     if last {
         let tip = offset * TIP;
-        let _ = write!(text, "{tab}\tEnd Site\n{tab}\t{{\n{tab}\t\tOFFSET {:.5} {:.5} {:.5}\n{tab}\t}}\n", tip.x, tip.y, tip.z);
+        let _ = write!(
+            text,
+            "{tab}\tEnd Site\n{tab}\t{{\n{tab}\t\tOFFSET {:.5} {:.5} {:.5}\n{tab}\t}}\n",
+            tip.x, tip.y, tip.z
+        );
     }
     let _ = writeln!(text, "{tab}}}");
 }
@@ -154,20 +194,28 @@ mod tests {
     use nalgebra::Vector3;
 
     fn turn_of([z, x, y]: [f64; 3]) -> UnitQuaternion<f64> {
-        let about = |axis: Vector3<f64>, degrees: f64| UnitQuaternion::from_scaled_axis(axis * degrees.to_radians());
+        let about = |axis: Vector3<f64>, degrees: f64| {
+            UnitQuaternion::from_scaled_axis(axis * degrees.to_radians())
+        };
         about(Vector3::z(), z) * about(Vector3::x(), x) * about(Vector3::y(), y)
     }
 
     #[test]
     fn the_angles_are_the_turn() {
-        for axis in [Vector3::new(0.3, -1.2, 0.5), Vector3::new(1.0, 2.0, -0.4), Vector3::new(std::f64::consts::FRAC_PI_2, 0.0, 0.0), Vector3::zeros()] {
+        for axis in [
+            Vector3::new(0.3, -1.2, 0.5),
+            Vector3::new(1.0, 2.0, -0.4),
+            Vector3::new(std::f64::consts::FRAC_PI_2, 0.0, 0.0),
+            Vector3::zeros(),
+        ] {
             let turn = UnitQuaternion::from_scaled_axis(axis);
             assert!(turn_of(angles(&turn)).angle_to(&turn) < 1e-6, "{axis:?}");
         }
     }
 
     fn character() -> Character {
-        Character::from_glb(include_bytes!("../../editor/assets/character.glb")).expect("the character loads")
+        Character::from_glb(include_bytes!("../../editor/assets/character.glb"))
+            .expect("the character loads")
     }
 
     /// A take of the synthetic walker that misses the frames in `gap`.
@@ -177,7 +225,11 @@ mod tests {
         let mut take = Take::new(TakeMeta::new("walk", 60, 1), rig);
         for frame in 0..frames {
             let values = synthetic_pose(&index, frame as u64, 60.0);
-            take.push_frame(&if gap.contains(&frame) { vec![f32::NAN; values.len()] } else { values });
+            take.push_frame(&if gap.contains(&frame) {
+                vec![f32::NAN; values.len()]
+            } else {
+                values
+            });
         }
         take
     }
@@ -185,8 +237,15 @@ mod tests {
     /// The motion lines as numbers, and the words of the hierarchy.
     fn read(text: &str) -> (Vec<String>, Vec<Vec<f64>>) {
         let (hierarchy, motion) = text.split_once("MOTION\n").expect("both parts");
-        let frames = motion.lines().skip(2).map(|line| line.split(' ').map(|n| n.parse().expect("a number")).collect());
-        (hierarchy.split_whitespace().map(str::to_owned).collect(), frames.collect())
+        let frames = motion.lines().skip(2).map(|line| {
+            line.split(' ')
+                .map(|n| n.parse().expect("a number"))
+                .collect()
+        });
+        (
+            hierarchy.split_whitespace().map(str::to_owned).collect(),
+            frames.collect(),
+        )
     }
 
     #[test]
@@ -195,23 +254,41 @@ mod tests {
         let text = take_to_bvh(&take, &character).expect("it has a body");
         let (words, frames) = read(&text);
         assert_eq!(frames.len(), 30);
-        let names: Vec<&String> = words.iter().zip(&words[1..]).filter(|(word, _)| *word == "ROOT" || *word == "JOINT").map(|(_, name)| name).collect();
+        let names: Vec<&String> = words
+            .iter()
+            .zip(&words[1..])
+            .filter(|(word, _)| *word == "ROOT" || *word == "JOINT")
+            .map(|(_, name)| name)
+            .collect();
         let bones = character.bones_from_hips();
         assert_eq!(names.len(), bones.len());
-        assert_eq!(words.iter().filter(|word| *word == "{").count(), words.iter().filter(|word| *word == "}").count());
+        assert_eq!(
+            words.iter().filter(|word| *word == "{").count(),
+            words.iter().filter(|word| *word == "}").count()
+        );
 
         for (index, frame) in frames.iter().enumerate() {
             assert_eq!(frame.len(), 3 + bones.len() * 3);
             let values = take.frame(index).expect("a frame");
-            let body = build_scene(&take.rig, &values, 0.0, &[]).subject.expect("a body").figure.body();
+            let body = build_scene(&take.rig, &values, 0.0, &[])
+                .subject
+                .expect("a body")
+                .figure
+                .body();
             let (hips, turns, _) = character.turns_from_rest(&body).expect("a pose");
             assert!((hips - Vector3::new(frame[0], frame[1], frame[2])).norm() < 1e-4);
             // What a reader makes of the file: each bone's turn after its parent's.
             let mut world: Vec<Option<UnitQuaternion<f64>>> = vec![None; character.joint_count()];
             for (&(bone, parent), turn) in bones.iter().zip(frame[3..].chunks(3)) {
                 let own = turn_of([turn[0], turn[1], turn[2]]);
-                let turn = parent.map_or(own, |parent| world[parent].expect("parents come first") * own);
-                assert!(turn.angle_to(&turns[bone]) < 1e-3, "{}", character.bone_name(bone));
+                let turn = parent.map_or(own, |parent| {
+                    world[parent].expect("parents come first") * own
+                });
+                assert!(
+                    turn.angle_to(&turns[bone]) < 1e-3,
+                    "{}",
+                    character.bone_name(bone)
+                );
                 world[bone] = Some(turn);
             }
         }
@@ -228,12 +305,20 @@ mod tests {
     #[test]
     fn a_gap_is_what_lies_between() {
         let character = character();
-        let [whole, lost] = [0..0, 10..16].map(|gap| read(&take_to_bvh(&take(30, gap), &character).expect("it has a body")).1);
+        let [whole, lost] = [0..0, 10..16]
+            .map(|gap| read(&take_to_bvh(&take(30, gap), &character).expect("it has a body")).1);
         assert_eq!(lost.len(), 30);
         for frame in 0..30 {
-            let apart = |at: usize| (whole[frame][at] - lost[frame][at] + 180.0).rem_euclid(360.0) - 180.0;
-            assert!((0..3).all(|at| apart(at).abs() < 0.05), "the hips at {frame}");
-            assert!((3..whole[frame].len()).all(|at| apart(at).abs() < 15.0), "a bone at {frame}");
+            let apart =
+                |at: usize| (whole[frame][at] - lost[frame][at] + 180.0).rem_euclid(360.0) - 180.0;
+            assert!(
+                (0..3).all(|at| apart(at).abs() < 0.05),
+                "the hips at {frame}"
+            );
+            assert!(
+                (3..whole[frame].len()).all(|at| apart(at).abs() < 15.0),
+                "a bone at {frame}"
+            );
         }
         assert_eq!(whole[9], lost[9]);
         assert_eq!(whole[16], lost[16]);

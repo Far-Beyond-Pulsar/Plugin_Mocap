@@ -43,7 +43,13 @@ pub struct Options {
 
 impl Default for Options {
     fn default() -> Self {
-        Self { fix_first_pose: true, focal: true, distortion: true, sigma_px: 1.0, max_iterations: 40 }
+        Self {
+            fix_first_pose: true,
+            focal: true,
+            distortion: true,
+            sigma_px: 1.0,
+            max_iterations: 40,
+        }
     }
 }
 
@@ -62,7 +68,9 @@ pub struct Report {
 /// The pixel a point appears at in `cam` after the parameter step `d` (rotation vector, translation,
 /// log focal, k1, k2): `None` behind the camera.
 fn project(cam: &CameraModel, d: &Cam, x: &Vector3<f64>) -> Option<[f64; 2]> {
-    let rotation = nalgebra::Rotation3::from_scaled_axis(Vector3::new(d[0], d[1], d[2])).into_inner() * cam.rotation;
+    let rotation = nalgebra::Rotation3::from_scaled_axis(Vector3::new(d[0], d[1], d[2]))
+        .into_inner()
+        * cam.rotation;
     let c = rotation * x + cam.translation + Vector3::new(d[3], d[4], d[5]);
     if c[2] < 1e-6 {
         return None;
@@ -72,12 +80,17 @@ fn project(cam: &CameraModel, d: &Cam, x: &Vector3<f64>) -> Option<[f64; 2]> {
     let (u, v) = (c[0] / c[2], c[1] / c[2]);
     let r2 = u * u + v * v;
     let s = 1.0 + k1 * r2 + k2 * r2 * r2;
-    Some([f64::from(cam.width) * 0.5 + focal * u * s, f64::from(cam.height) * 0.5 + focal * v * s])
+    Some([
+        f64::from(cam.width) * 0.5 + focal * u * s,
+        f64::from(cam.height) * 0.5 + focal * v * s,
+    ])
 }
 
 /// Applies a parameter step to a camera.
 fn apply(cam: &mut CameraModel, d: &Cam) {
-    cam.rotation = nalgebra::Rotation3::from_scaled_axis(Vector3::new(d[0], d[1], d[2])).into_inner() * cam.rotation;
+    cam.rotation = nalgebra::Rotation3::from_scaled_axis(Vector3::new(d[0], d[1], d[2]))
+        .into_inner()
+        * cam.rotation;
     cam.translation += Vector3::new(d[3], d[4], d[5]);
     cam.focal_px *= d[6].exp();
     cam.k1 += d[7];
@@ -92,7 +105,17 @@ fn residual(cam: &CameraModel, x: &Vector3<f64>, o: &Observation) -> Option<[f64
 /// The Jacobians of one observation's residual: with respect to its camera's nine parameters and its point.
 fn jacobians(cam: &CameraModel, x: &Vector3<f64>, scale: f64) -> Option<(J2c, J2p)> {
     let mut jc = J2c::zeros();
-    let steps = [1e-6, 1e-6, 1e-6, 1e-6 * scale, 1e-6 * scale, 1e-6 * scale, 1e-6, 1e-5, 1e-5];
+    let steps = [
+        1e-6,
+        1e-6,
+        1e-6,
+        1e-6 * scale,
+        1e-6 * scale,
+        1e-6 * scale,
+        1e-6,
+        1e-5,
+        1e-5,
+    ];
     for (k, h) in steps.iter().enumerate() {
         let (mut plus, mut minus) = (Cam::zeros(), Cam::zeros());
         plus[k] = *h;
@@ -106,7 +129,10 @@ fn jacobians(cam: &CameraModel, x: &Vector3<f64>, scale: f64) -> Option<(J2c, J2
     for k in 0..3 {
         let mut dx = Vector3::zeros();
         dx[k] = h;
-        let (a, b) = (project(cam, &Cam::zeros(), &(x + dx))?, project(cam, &Cam::zeros(), &(x - dx))?);
+        let (a, b) = (
+            project(cam, &Cam::zeros(), &(x + dx))?,
+            project(cam, &Cam::zeros(), &(x - dx))?,
+        );
         jp[(0, k)] = (a[0] - b[0]) / (2.0 * h);
         jp[(1, k)] = (a[1] - b[1]) / (2.0 * h);
     }
@@ -114,30 +140,45 @@ fn jacobians(cam: &CameraModel, x: &Vector3<f64>, scale: f64) -> Option<(J2c, J2
 }
 
 /// The robust cost of the observations (Cauchy loss with scale `scale_px`).
-fn cost(cameras: &[CameraModel], points: &[Vector3<f64>], obs: &[Observation], scale_px: f64) -> f64 {
+fn cost(
+    cameras: &[CameraModel],
+    points: &[Vector3<f64>],
+    obs: &[Observation],
+    scale_px: f64,
+) -> f64 {
     obs.iter()
-        .map(|o| match residual(&cameras[o.camera], &points[o.point], o) {
-            Some(r) => {
-                let q = (r[0] * r[0] + r[1] * r[1]) / (scale_px * scale_px);
-                o.weight * scale_px * scale_px * (1.0 + q).ln()
-            }
-            None => o.weight * 1e6,
-        })
+        .map(
+            |o| match residual(&cameras[o.camera], &points[o.point], o) {
+                Some(r) => {
+                    let q = (r[0] * r[0] + r[1] * r[1]) / (scale_px * scale_px);
+                    o.weight * scale_px * scale_px * (1.0 + q).ln()
+                }
+                None => o.weight * 1e6,
+            },
+        )
         .sum()
 }
 
 /// Refines `cameras` and `points` against `obs`. Observations behind their camera count against the
 /// solution heavily; points no camera sees are left alone.
-pub fn bundle_adjust(cameras: &mut [CameraModel], points: &mut [Vector3<f64>], obs: &[Observation], options: &Options) -> Report {
+pub fn bundle_adjust(
+    cameras: &mut [CameraModel],
+    points: &mut [Vector3<f64>],
+    obs: &[Observation],
+    options: &Options,
+) -> Report {
     let n_cam = cameras.len();
-    let scale = (points.iter().map(|p| p.norm()).sum::<f64>() / points.len().max(1) as f64).max(1e-3);
+    let scale =
+        (points.iter().map(|p| p.norm()).sum::<f64>() / points.len().max(1) as f64).max(1e-3);
     let robust = options.sigma_px * 2.5;
     let mut by_point: Vec<Vec<usize>> = vec![Vec::new(); points.len()];
     for (i, o) in obs.iter().enumerate() {
         by_point[o.point].push(i);
     }
     let frozen = |c: usize, k: usize| -> bool {
-        (options.fix_first_pose && c == 0 && k < 6) || (!options.focal && k == 6) || (!options.distortion && k >= 7)
+        (options.fix_first_pose && c == 0 && k < 6)
+            || (!options.focal && k == 6)
+            || (!options.distortion && k >= 7)
     };
     let mut lambda = 1e-3;
     let mut current = cost(cameras, points, obs, robust);
@@ -150,8 +191,12 @@ pub fn bundle_adjust(cameras: &mut [CameraModel], points: &mut [Vector3<f64>], o
         let mut e_p = vec![Vector3::<f64>::zeros(); points.len()];
         let mut w_entry: Vec<Option<(J2c, J2p, f64)>> = vec![None; obs.len()];
         for (i, o) in obs.iter().enumerate() {
-            let Some(r) = residual(&cameras[o.camera], &points[o.point], o) else { continue };
-            let Some((mut jc, jp)) = jacobians(&cameras[o.camera], &points[o.point], scale) else { continue };
+            let Some(r) = residual(&cameras[o.camera], &points[o.point], o) else {
+                continue;
+            };
+            let Some((mut jc, jp)) = jacobians(&cameras[o.camera], &points[o.point], scale) else {
+                continue;
+            };
             for k in 0..9 {
                 if frozen(o.camera, k) {
                     jc.set_column(k, &SVector::<f64, 2>::zeros());
@@ -170,7 +215,11 @@ pub fn bundle_adjust(cameras: &mut [CameraModel], points: &mut [Vector3<f64>], o
         for c in 0..n_cam {
             for k in 0..9 {
                 let d = u[c][(k, k)];
-                u[c][(k, k)] = if frozen(c, k) { 1.0 } else { d + lambda * d.max(1e-6) + 1e-9 };
+                u[c][(k, k)] = if frozen(c, k) {
+                    1.0
+                } else {
+                    d + lambda * d.max(1e-6) + 1e-9
+                };
             }
         }
         let mut v_inv = vec![Matrix3::<f64>::zeros(); points.len()];
@@ -195,7 +244,9 @@ pub fn bundle_adjust(cameras: &mut [CameraModel], points: &mut [Vector3<f64>], o
         for (p, list) in by_point.iter().enumerate() {
             let entries: Vec<(usize, Cp)> = list
                 .iter()
-                .filter_map(|&i| w_entry[i].map(|(jc, jp, w)| (obs[i].camera, jc.transpose() * jp * w)))
+                .filter_map(|&i| {
+                    w_entry[i].map(|(jc, jp, w)| (obs[i].camera, jc.transpose() * jp * w))
+                })
                 .collect();
             for &(ci, wi) in &entries {
                 let wv = wi * v_inv[p];
@@ -213,7 +264,9 @@ pub fn bundle_adjust(cameras: &mut [CameraModel], points: &mut [Vector3<f64>], o
                 }
             }
         }
-        let Some(delta) = s.lu().solve(&rhs) else { break };
+        let Some(delta) = s.lu().solve(&rhs) else {
+            break;
+        };
         // Back-substitute the points.
         let mut trial_cameras: Vec<CameraModel> = cameras.to_vec();
         let mut trial_points: Vec<Vector3<f64>> = points.to_vec();
@@ -266,7 +319,11 @@ pub fn bundle_adjust(cameras: &mut [CameraModel], points: &mut [Vector3<f64>], o
     }
     Report {
         rms_px: (sum / count.max(1) as f64).sqrt(),
-        per_camera_rms: cam_sum.iter().zip(&cam_count).map(|(s, n)| (s / (*n).max(1) as f64).sqrt()).collect(),
+        per_camera_rms: cam_sum
+            .iter()
+            .zip(&cam_count)
+            .map(|(s, n)| (s / (*n).max(1) as f64).sqrt())
+            .collect(),
         inliers,
         iterations,
     }

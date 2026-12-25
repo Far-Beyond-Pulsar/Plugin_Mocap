@@ -83,12 +83,18 @@ pub struct Letterbox {
 impl Letterbox {
     /// Fits `source` inside `input`, centred, keeping its aspect ratio.
     pub fn new(source: (u32, u32), input: (u32, u32)) -> Self {
-        let scale = (input.0 as f32 / source.0.max(1) as f32).min(input.1 as f32 / source.1.max(1) as f32);
+        let scale =
+            (input.0 as f32 / source.0.max(1) as f32).min(input.1 as f32 / source.1.max(1) as f32);
         let pad = (
             (input.0 as f32 - source.0 as f32 * scale) * 0.5,
             (input.1 as f32 - source.1 as f32 * scale) * 0.5,
         );
-        Self { input, source, scale, pad }
+        Self {
+            input,
+            source,
+            scale,
+            pad,
+        }
     }
 
     /// A point in the model input as fractions `(0..1)` of the model input, to

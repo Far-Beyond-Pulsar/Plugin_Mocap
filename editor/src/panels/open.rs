@@ -1,8 +1,8 @@
 //! The "Open take" file picker shared by the panels.
 
-use rust_i18n::t;
 use crate::model::SessionModel;
 use gpui::{Context, Entity, PathPromptOptions};
+use rust_i18n::t;
 
 /// Asks for a `.mocap` file and opens it in `model`.
 pub fn pick_take<T: 'static>(model: &Entity<SessionModel>, cx: &mut Context<T>) {
@@ -14,8 +14,12 @@ pub fn pick_take<T: 'static>(model: &Entity<SessionModel>, cx: &mut Context<T>) 
         prompt: Some(t!("Mocap.Dialog.OpenTake").to_string().into()),
     });
     cx.spawn(async move |_this, cx| {
-        let Ok(Ok(Some(paths))) = picked.await else { return };
-        let Some(path) = paths.into_iter().next() else { return };
+        let Ok(Ok(Some(paths))) = picked.await else {
+            return;
+        };
+        let Some(path) = paths.into_iter().next() else {
+            return;
+        };
         let _ = cx.update(|cx| {
             model.update(cx, |m, cx| {
                 m.open_take(path);
@@ -36,8 +40,12 @@ pub fn pick_pose_model<T: 'static>(model: &Entity<SessionModel>, cx: &mut Contex
         prompt: Some(t!("Mocap.Dialog.ChoosePoseModel").to_string().into()),
     });
     cx.spawn(async move |_this, cx| {
-        let Ok(Ok(Some(paths))) = picked.await else { return };
-        let Some(path) = paths.into_iter().next() else { return };
+        let Ok(Ok(Some(paths))) = picked.await else {
+            return;
+        };
+        let Some(path) = paths.into_iter().next() else {
+            return;
+        };
         let _ = cx.update(|cx| {
             model.update(cx, |m, cx| {
                 m.set_pose_model(path);

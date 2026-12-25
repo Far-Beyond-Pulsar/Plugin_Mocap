@@ -20,7 +20,10 @@ fn hide(hidden: &[usize], frames: usize) -> Vec<(usize, f64, f64, bool)> {
     let mut total = 0usize;
     for f in 0..frames {
         let t = f as f64 / 60.0 * 2.0;
-        let mut views: Vec<Option<Vec<[f32; 3]>>> = cams.iter().map(|c| observe_real(c, t, &mut noise, &q)).collect();
+        let mut views: Vec<Option<Vec<[f32; 3]>>> = cams
+            .iter()
+            .map(|c| observe_real(c, t, &mut noise, &q))
+            .collect();
         if f >= 120 {
             for v in views.iter_mut().flatten() {
                 for &k in hidden {
@@ -38,13 +41,19 @@ fn hide(hidden: &[usize], frames: usize) -> Vec<(usize, f64, f64, bool)> {
         for (i, &k) in hidden.iter().enumerate() {
             let p = solved.points[k];
             if p[0].is_finite() {
-                sums[i].0 += (Vector3::new(f64::from(p[0]), f64::from(p[1]), f64::from(p[2])) - truth[k]).norm();
+                sums[i].0 += (Vector3::new(f64::from(p[0]), f64::from(p[1]), f64::from(p[2]))
+                    - truth[k])
+                    .norm();
                 sums[i].1 += 1;
                 sums[i].3 &= solved.estimated[k];
             }
         }
     }
-    hidden.iter().zip(&sums).map(|(&k, s)| (k, s.0 / s.1.max(1) as f64, s.1 as f64 / total as f64, s.3)).collect()
+    hidden
+        .iter()
+        .zip(&sums)
+        .map(|(&k, s)| (k, s.0 / s.1.max(1) as f64, s.1 as f64 / total as f64, s.3))
+        .collect()
 }
 
 #[test]
@@ -106,10 +115,21 @@ fn an_elbow_cannot_hyperextend_and_a_knee_cannot_either() {
     p[16] = [-0.1, 0.13, 0.12];
     let estimated = anatomy.complete(&mut p, &[None; 20], Vector3::new(0.0, 1.0, 0.0));
     assert!(estimated[9] && estimated[16], "both were corrected");
-    assert!(p[9][2] > -0.03, "the wrist is no longer behind the elbow: {:?}", p[9]);
-    assert!(p[16][2] < 0.03, "the ankle is no longer ahead of the knee: {:?}", p[16]);
+    assert!(
+        p[9][2] > -0.03,
+        "the wrist is no longer behind the elbow: {:?}",
+        p[9]
+    );
+    assert!(
+        p[16][2] < 0.03,
+        "the ankle is no longer ahead of the knee: {:?}",
+        p[16]
+    );
     let forearm = (Vector3::from_row_slice(&p[9]) - Vector3::from_row_slice(&p[7])).norm();
-    assert!((forearm - 0.26).abs() < 0.04, "the bone keeps its length: {forearm}");
+    assert!(
+        (forearm - 0.26).abs() < 0.04,
+        "the bone keeps its length: {forearm}"
+    );
 }
 
 #[test]
@@ -121,7 +141,10 @@ fn a_bent_elbow_and_knee_are_left_alone() {
     p[15] = [0.1, 0.2, -0.25]; // shin back: a flexed knee
     let before = p;
     let estimated = anatomy.complete(&mut p, &[None; 20], Vector3::new(0.0, 1.0, 0.0));
-    assert!(!estimated[9] && !estimated[15], "seen and plausible: not touched");
+    assert!(
+        !estimated[9] && !estimated[15],
+        "seen and plausible: not touched"
+    );
     assert_eq!(p[9], before[9]);
     assert_eq!(p[15], before[15]);
 }
@@ -135,12 +158,28 @@ fn two_bone_ik_puts_a_missing_elbow_behind_and_a_missing_knee_in_front() {
     p[13] = [f32::NAN; 3];
     p[15] = [0.1, 0.3, 0.15]; // the foot raised forward
     anatomy.complete(&mut p, &[None; 20], Vector3::new(0.0, 1.0, 0.0));
-    let (shoulder, wrist) = (Vector3::from_row_slice(&p[5]), Vector3::from_row_slice(&p[9]));
+    let (shoulder, wrist) = (
+        Vector3::from_row_slice(&p[5]),
+        Vector3::from_row_slice(&p[9]),
+    );
     let elbow = Vector3::from_row_slice(&p[7]);
     let (u, l) = ((elbow - shoulder).norm(), (wrist - elbow).norm());
-    assert!((u - 0.29).abs() < 0.02 && (l - 0.26).abs() < 0.02, "bone lengths {u} {l}");
+    assert!(
+        (u - 0.29).abs() < 0.02 && (l - 0.26).abs() < 0.02,
+        "bone lengths {u} {l}"
+    );
     let line_mid = (shoulder + wrist) * 0.5;
-    assert!(elbow[2] < line_mid[2], "the elbow is behind the line from shoulder to hand: {elbow:?}");
-    let (hip, ankle, knee) = (Vector3::from_row_slice(&p[11]), Vector3::from_row_slice(&p[15]), Vector3::from_row_slice(&p[13]));
-    assert!(knee[2] > ((hip + ankle) * 0.5)[2], "the knee is in front of the line from hip to foot: {knee:?}");
+    assert!(
+        elbow[2] < line_mid[2],
+        "the elbow is behind the line from shoulder to hand: {elbow:?}"
+    );
+    let (hip, ankle, knee) = (
+        Vector3::from_row_slice(&p[11]),
+        Vector3::from_row_slice(&p[15]),
+        Vector3::from_row_slice(&p[13]),
+    );
+    assert!(
+        knee[2] > ((hip + ankle) * 0.5)[2],
+        "the knee is in front of the line from hip to foot: {knee:?}"
+    );
 }

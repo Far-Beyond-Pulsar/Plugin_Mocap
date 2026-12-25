@@ -31,16 +31,52 @@ const TEMPORAL_SIGMA_M: f64 = 0.12;
 /// The links the solver holds to a length: the 16 bones, then the face's loose ties to the shoulders (the
 /// face is not otherwise joined to the body).
 const LINKS: [(usize, usize); LINK_COUNT] = [
-    (0, 1), (0, 2), (1, 3), (2, 4), (5, 6), (5, 7), (7, 9), (6, 8), (8, 10), (5, 11), (6, 12), (11, 12), (11, 13), (13, 15), (12, 14), (14, 16),
-    (3, 5), (4, 6), (0, 5), (0, 6),
+    (0, 1),
+    (0, 2),
+    (1, 3),
+    (2, 4),
+    (5, 6),
+    (5, 7),
+    (7, 9),
+    (6, 8),
+    (8, 10),
+    (5, 11),
+    (6, 12),
+    (11, 12),
+    (11, 13),
+    (13, 15),
+    (12, 14),
+    (14, 16),
+    (3, 5),
+    (4, 6),
+    (0, 5),
+    (0, 6),
 ];
 /// The number of links.
 pub const LINK_COUNT: usize = 20;
 /// What a link measures before it is learned (metres on a subject with a 0.38 m shoulder width), for the
 /// links the cameras rarely both see: the face. The limbs have none: they are only ever learned.
 const PRIORS: [Option<f64>; LINK_COUNT] = [
-    Some(0.04), Some(0.04), Some(0.085), Some(0.085), None, None, None, None, None, None, None, None, None, None, None, None,
-    Some(0.2), Some(0.2), Some(0.26), Some(0.26),
+    Some(0.04),
+    Some(0.04),
+    Some(0.085),
+    Some(0.085),
+    None,
+    None,
+    None,
+    None,
+    None,
+    None,
+    None,
+    None,
+    None,
+    None,
+    None,
+    None,
+    Some(0.2),
+    Some(0.2),
+    Some(0.26),
+    Some(0.26),
 ];
 /// The shoulder width the priors are for, metres.
 const PRIOR_SHOULDER_M: f64 = 0.38;
@@ -111,7 +147,14 @@ impl BodySolver {
     fn link(&self, e: usize) -> Option<(f64, f64)> {
         if let Some(l) = self.lengths[e] {
             let soft = e >= 16;
-            return Some((l, if soft { (0.2 * l).max(0.04) } else { (BONE_SIGMA_FRACTION * l).max(BONE_SIGMA_MIN_M) }));
+            return Some((
+                l,
+                if soft {
+                    (0.2 * l).max(0.04)
+                } else {
+                    (BONE_SIGMA_FRACTION * l).max(BONE_SIGMA_MIN_M)
+                },
+            ));
         }
         let scale = self.lengths[4].map_or(1.0, |w| w / PRIOR_SHOULDER_M);
         PRIORS[e].map(|p| (p * scale, 0.4 * p * scale))
@@ -139,7 +182,11 @@ impl BodySolver {
             let Some(view) = view else { continue };
             for (k, p) in view.iter().enumerate().take(KEYPOINTS) {
                 if good(p) {
-                    detections[k].push((c, self.cameras[c].pixel(*p), f64::from(p[2]).min(1.0).sqrt() * RELIABILITY[k].sqrt()));
+                    detections[k].push((
+                        c,
+                        self.cameras[c].pixel(*p),
+                        f64::from(p[2]).min(1.0).sqrt() * RELIABILITY[k].sqrt(),
+                    ));
                 }
             }
         }
@@ -147,7 +194,11 @@ impl BodySolver {
         let active: Vec<usize> = (0..KEYPOINTS).filter(|&k| x[k].is_some()).collect();
         if active.is_empty() {
             self.age_all();
-            return Solved { points: [[f32::NAN; 3]; KEYPOINTS], views: [0; KEYPOINTS], estimated: [false; KEYPOINTS] };
+            return Solved {
+                points: [[f32::NAN; 3]; KEYPOINTS],
+                views: [0; KEYPOINTS],
+                estimated: [false; KEYPOINTS],
+            };
         }
         self.refine(&mut x, &active, &detections, true);
         // Frames that fit well teach the bone lengths; then solve again with them.
@@ -175,8 +226,17 @@ impl BodySolver {
                 self.age(k);
             }
         }
-        let estimated = if self.use_anatomy { self.anatomy.complete(&mut points, &self.lengths, Vector3::new(0.0, 1.0, 0.0)) } else { [false; KEYPOINTS] };
-        Solved { points, views: counts, estimated }
+        let estimated = if self.use_anatomy {
+            self.anatomy
+                .complete(&mut points, &self.lengths, Vector3::new(0.0, 1.0, 0.0))
+        } else {
+            [false; KEYPOINTS]
+        };
+        Solved {
+            points,
+            views: counts,
+            estimated,
+        }
     }
 
     fn age(&mut self, k: usize) {
@@ -199,14 +259,21 @@ impl BodySolver {
         }
         let total: f64 = detections
             .iter()
-            .map(|(c, o, _)| self.cameras[*c].project(*p).map_or(1e3, |q| ((q[0] - o[0]).powi(2) + (q[1] - o[1]).powi(2)).sqrt()))
+            .map(|(c, o, _)| {
+                self.cameras[*c].project(*p).map_or(1e3, |q| {
+                    ((q[0] - o[0]).powi(2) + (q[1] - o[1]).powi(2)).sqrt()
+                })
+            })
             .sum();
         total / detections.len() as f64
     }
 
     /// A starting place for every joint that can have one: triangulated from two or more cameras, on the
     /// ray of the one camera that sees it at the depth it had (or its neighbours have), or where it was.
-    fn initial(&self, detections: &[Vec<(usize, [f64; 2], f64)>]) -> [Option<Vector3<f64>>; KEYPOINTS] {
+    fn initial(
+        &self,
+        detections: &[Vec<(usize, [f64; 2], f64)>],
+    ) -> [Option<Vector3<f64>>; KEYPOINTS] {
         let mut out: [Option<Vector3<f64>>; KEYPOINTS] = [None; KEYPOINTS];
         for k in 0..KEYPOINTS {
             if detections[k].len() >= 2 {
@@ -215,52 +282,69 @@ impl BodySolver {
         }
         // Depth of the body along a ray, from what is already placed: the mean distance of the placed joints.
         for _pass in 0..4 {
-        for k in 0..KEYPOINTS {
-            if out[k].is_some() {
-                continue;
-            }
-            if let Some(&(c, pixel, _)) = detections[k].first() {
-                let cam = &self.cameras[c];
-                let centre = Vector3::from_row_slice(&cam.position());
-                let depth_of = |p: &Vector3<f64>| (cam.rotation * p + cam.translation)[2];
-                let depth = self.previous[k]
-                    .as_ref()
-                    .map(depth_of)
-                    .or_else(|| {
-                        let placed: Vec<f64> = out.iter().flatten().map(depth_of).collect();
-                        (!placed.is_empty()).then(|| placed.iter().sum::<f64>() / placed.len() as f64)
-                    })
-                    .or_else(|| {
-                        let old: Vec<f64> = self.previous.iter().flatten().map(depth_of).collect();
-                        (!old.is_empty()).then(|| old.iter().sum::<f64>() / old.len() as f64)
-                    });
-                let ray = ray_of(cam, pixel);
-                // A placed neighbour and a known bone length fix the depth: the ray meets the sphere around the
-                // neighbour at the bone's length (the root nearer the expected depth, when there are two).
-                if let Some(p) = self.on_sphere(k, &out, &centre, &ray, depth) {
-                    out[k] = Some(p);
+            for k in 0..KEYPOINTS {
+                if out[k].is_some() {
                     continue;
                 }
-                if let Some(z) = depth.filter(|z| *z > 0.2) {
+                if let Some(&(c, pixel, _)) = detections[k].first() {
+                    let cam = &self.cameras[c];
+                    let centre = Vector3::from_row_slice(&cam.position());
+                    let depth_of = |p: &Vector3<f64>| (cam.rotation * p + cam.translation)[2];
+                    let depth = self.previous[k]
+                        .as_ref()
+                        .map(depth_of)
+                        .or_else(|| {
+                            let placed: Vec<f64> = out.iter().flatten().map(depth_of).collect();
+                            (!placed.is_empty())
+                                .then(|| placed.iter().sum::<f64>() / placed.len() as f64)
+                        })
+                        .or_else(|| {
+                            let old: Vec<f64> =
+                                self.previous.iter().flatten().map(depth_of).collect();
+                            (!old.is_empty()).then(|| old.iter().sum::<f64>() / old.len() as f64)
+                        });
                     let ray = ray_of(cam, pixel);
-                    // Along the ray to depth `z` (the ray is unit length in camera z).
-                    out[k] = Some(centre + ray * z);
-                    continue;
+                    // A placed neighbour and a known bone length fix the depth: the ray meets the sphere around the
+                    // neighbour at the bone's length (the root nearer the expected depth, when there are two).
+                    if let Some(p) = self.on_sphere(k, &out, &centre, &ray, depth) {
+                        out[k] = Some(p);
+                        continue;
+                    }
+                    if let Some(z) = depth.filter(|z| *z > 0.2) {
+                        let ray = ray_of(cam, pixel);
+                        // Along the ray to depth `z` (the ray is unit length in camera z).
+                        out[k] = Some(centre + ray * z);
+                        continue;
+                    }
+                }
+                if self.missing[k] <= MAX_HOLD_FRAMES {
+                    out[k] = self.previous[k];
                 }
             }
-            if self.missing[k] <= MAX_HOLD_FRAMES {
-                out[k] = self.previous[k];
-            }
-        }
         }
         out
     }
 
     /// Where the ray `centre + ray * s` meets the sphere around a placed bone neighbour of joint `k`.
-    fn on_sphere(&self, k: usize, placed: &[Option<Vector3<f64>>; KEYPOINTS], centre: &Vector3<f64>, ray: &Vector3<f64>, expected_depth: Option<f64>) -> Option<Vector3<f64>> {
+    fn on_sphere(
+        &self,
+        k: usize,
+        placed: &[Option<Vector3<f64>>; KEYPOINTS],
+        centre: &Vector3<f64>,
+        ray: &Vector3<f64>,
+        expected_depth: Option<f64>,
+    ) -> Option<Vector3<f64>> {
         for (e, &(a, b)) in LINKS.iter().enumerate() {
-            let other = if a == k { b } else if b == k { a } else { continue };
-            let (Some((length, _)), Some(c)) = (self.link(e), placed[other]) else { continue };
+            let other = if a == k {
+                b
+            } else if b == k {
+                a
+            } else {
+                continue;
+            };
+            let (Some((length, _)), Some(c)) = (self.link(e), placed[other]) else {
+                continue;
+            };
             // |centre + ray*s - c|^2 = length^2
             let d = centre - c;
             let (qa, qb, qc) = (ray.dot(ray), 2.0 * ray.dot(&d), d.dot(&d) - length * length);
@@ -275,7 +359,11 @@ impl BodySolver {
             let want = expected_depth.unwrap_or(f64::NAN);
             let best = roots.into_iter().filter(|s| *s > 0.0).min_by(|x, y| {
                 let (dx, dy) = ((x - want).abs(), (y - want).abs());
-                if want.is_finite() { dx.total_cmp(&dy) } else { x.total_cmp(y) }
+                if want.is_finite() {
+                    dx.total_cmp(&dy)
+                } else {
+                    x.total_cmp(y)
+                }
             })?;
             return Some(centre + ray * best);
         }
@@ -287,10 +375,22 @@ impl BodySolver {
         let mut x: Vector3<f64> = Vector3::zeros();
         // Linear start: the midpoint of the rays of the first two cameras is good enough for Gauss-Newton.
         let (a, b) = (&detections[0], &detections[1]);
-        let (ca, cb) = (Vector3::from_row_slice(&self.cameras[a.0].position()), Vector3::from_row_slice(&self.cameras[b.0].position()));
-        let (da, db) = (ray_of(&self.cameras[a.0], a.1), ray_of(&self.cameras[b.0], b.1));
+        let (ca, cb) = (
+            Vector3::from_row_slice(&self.cameras[a.0].position()),
+            Vector3::from_row_slice(&self.cameras[b.0].position()),
+        );
+        let (da, db) = (
+            ray_of(&self.cameras[a.0], a.1),
+            ray_of(&self.cameras[b.0], b.1),
+        );
         let w = ca - cb;
-        let (p, q, r, s, t) = (da.dot(&da), da.dot(&db), db.dot(&db), da.dot(&w), db.dot(&w));
+        let (p, q, r, s, t) = (
+            da.dot(&da),
+            da.dot(&db),
+            db.dot(&db),
+            da.dot(&w),
+            db.dot(&w),
+        );
         let denom = p * r - q * q;
         if denom.abs() < 1e-9 {
             return None;
@@ -305,13 +405,17 @@ impl BodySolver {
             let mut jtj = nalgebra::Matrix3::<f64>::zeros();
             let mut jtr = Vector3::<f64>::zeros();
             for (c, o, weight) in detections {
-                let Some((q, j)) = project_with_jacobian(&self.cameras[*c], &x) else { return None };
+                let Some((q, j)) = project_with_jacobian(&self.cameras[*c], &x) else {
+                    return None;
+                };
                 let r = nalgebra::Vector2::new(q[0] - o[0], q[1] - o[1]);
                 let w = weight * weight / (1.0 + (r.norm() / (ROBUST_SCALE * SIGMA_PX)).powi(2));
                 jtj += j.transpose() * j * w;
                 jtr += j.transpose() * r * w;
             }
-            let step = (jtj + nalgebra::Matrix3::identity() * 1e-6).lu().solve(&(-jtr))?;
+            let step = (jtj + nalgebra::Matrix3::identity() * 1e-6)
+                .lu()
+                .solve(&(-jtr))?;
             x += step;
             if step.norm() < 1e-5 {
                 break;
@@ -321,7 +425,13 @@ impl BodySolver {
     }
 
     /// Gauss-Newton with Levenberg damping and robust (Cauchy) weights over the active joints.
-    fn refine(&self, x: &mut [Option<Vector3<f64>>; KEYPOINTS], active: &[usize], detections: &[Vec<(usize, [f64; 2], f64)>], temporal: bool) {
+    fn refine(
+        &self,
+        x: &mut [Option<Vector3<f64>>; KEYPOINTS],
+        active: &[usize],
+        detections: &[Vec<(usize, [f64; 2], f64)>],
+        temporal: bool,
+    ) {
         let index_of = |k: usize| active.iter().position(|&a| a == k);
         let n = active.len() * 3;
         let mut lambda = 1e-3;
@@ -333,8 +443,11 @@ impl BodySolver {
             for (i, &k) in active.iter().enumerate() {
                 let Some(p) = x[k] else { continue };
                 for (c, o, weight) in &detections[k] {
-                    let Some((q, j)) = project_with_jacobian(&self.cameras[*c], &p) else { continue };
-                    let r = nalgebra::Vector2::new((q[0] - o[0]) / SIGMA_PX, (q[1] - o[1]) / SIGMA_PX);
+                    let Some((q, j)) = project_with_jacobian(&self.cameras[*c], &p) else {
+                        continue;
+                    };
+                    let r =
+                        nalgebra::Vector2::new((q[0] - o[0]) / SIGMA_PX, (q[1] - o[1]) / SIGMA_PX);
                     let w = weight * weight / (1.0 + (r.norm() / ROBUST_SCALE).powi(2));
                     let jr = j / SIGMA_PX;
                     let block = jr.transpose() * jr * w;
@@ -350,7 +463,11 @@ impl BodySolver {
             }
             // Bone lengths.
             for (e, &(a, b)) in LINKS.iter().enumerate() {
-                let (Some((length, sigma)), Some(ia), Some(ib), Some(pa), Some(pb)) = (self.link(e), index_of(a), index_of(b), x[a], x[b]) else { continue };
+                let (Some((length, sigma)), Some(ia), Some(ib), Some(pa), Some(pb)) =
+                    (self.link(e), index_of(a), index_of(b), x[a], x[b])
+                else {
+                    continue;
+                };
                 let d = pa - pb;
                 let dist = d.norm().max(1e-6);
                 let r = (dist - length) / sigma;
@@ -370,9 +487,15 @@ impl BodySolver {
             // Pull toward where each joint was.
             if temporal {
                 for (i, &k) in active.iter().enumerate() {
-                    let (Some(p), Some(old)) = (x[k], self.previous[k]) else { continue };
+                    let (Some(p), Some(old)) = (x[k], self.previous[k]) else {
+                        continue;
+                    };
                     // Stronger for a joint with fewer detections: it has less else to go by.
-                    let w = if detections[k].is_empty() { 1.0 } else { 0.15 / detections[k].len() as f64 };
+                    let w = if detections[k].is_empty() {
+                        1.0
+                    } else {
+                        0.15 / detections[k].len() as f64
+                    };
                     for a in 0..3 {
                         let r = (p[a] - old[a]) / TEMPORAL_SIGMA_M;
                         jtr[3 * i + a] += w * r / TEMPORAL_SIGMA_M;
@@ -384,7 +507,9 @@ impl BodySolver {
             for d in 0..n {
                 jtj[(d, d)] += lambda * jtj[(d, d)].max(1e-3) + 1e-6;
             }
-            let Some(step) = jtj.clone().lu().solve(&(-&jtr)) else { return };
+            let Some(step) = jtj.clone().lu().solve(&(-&jtr)) else {
+                return;
+            };
             // Accept the step if it does not make things much worse; damp harder otherwise.
             let mut trial = *x;
             for (i, &k) in active.iter().enumerate() {
@@ -406,18 +531,34 @@ impl BodySolver {
     }
 
     /// The robust cost of a configuration (the same terms as [`Self::refine`]).
-    fn cost(&self, x: &[Option<Vector3<f64>>; KEYPOINTS], active: &[usize], detections: &[Vec<(usize, [f64; 2], f64)>], temporal: bool) -> f64 {
+    fn cost(
+        &self,
+        x: &[Option<Vector3<f64>>; KEYPOINTS],
+        active: &[usize],
+        detections: &[Vec<(usize, [f64; 2], f64)>],
+        temporal: bool,
+    ) -> f64 {
         let mut cost = 0.0;
         for &k in active {
             let Some(p) = x[k] else { continue };
             for (c, o, weight) in &detections[k] {
-                let Some(q) = self.cameras[*c].project(p) else { continue };
-                let r = nalgebra::Vector2::new((q[0] - o[0]) / SIGMA_PX, (q[1] - o[1]) / SIGMA_PX).norm();
-                cost += weight * weight * (ROBUST_SCALE * ROBUST_SCALE) * (1.0 + (r / ROBUST_SCALE).powi(2)).ln();
+                let Some(q) = self.cameras[*c].project(p) else {
+                    continue;
+                };
+                let r = nalgebra::Vector2::new((q[0] - o[0]) / SIGMA_PX, (q[1] - o[1]) / SIGMA_PX)
+                    .norm();
+                cost += weight
+                    * weight
+                    * (ROBUST_SCALE * ROBUST_SCALE)
+                    * (1.0 + (r / ROBUST_SCALE).powi(2)).ln();
             }
             if temporal {
                 if let Some(old) = self.previous[k] {
-                    let w = if detections[k].is_empty() { 1.0 } else { 0.15 / detections[k].len() as f64 };
+                    let w = if detections[k].is_empty() {
+                        1.0
+                    } else {
+                        0.15 / detections[k].len() as f64
+                    };
                     cost += w * ((p - old) / TEMPORAL_SIGMA_M).norm_squared() * 0.5;
                 }
             }
@@ -432,17 +573,25 @@ impl BodySolver {
 
     /// Takes the bone lengths of a well-fitting frame as samples; sets a length once there are enough.
     /// True when a length was just set.
-    fn learn(&mut self, x: &[Option<Vector3<f64>>; KEYPOINTS], detections: &[Vec<(usize, [f64; 2], f64)>]) -> bool {
+    fn learn(
+        &mut self,
+        x: &[Option<Vector3<f64>>; KEYPOINTS],
+        detections: &[Vec<(usize, [f64; 2], f64)>],
+    ) -> bool {
         let mut newly = false;
         for (e, &(a, b)) in LINKS.iter().enumerate() {
             if self.lengths[e].is_some() {
                 continue;
             }
-            let (Some(pa), Some(pb)) = (x[a], x[b]) else { continue };
+            let (Some(pa), Some(pb)) = (x[a], x[b]) else {
+                continue;
+            };
             if detections[a].len() < 2 || detections[b].len() < 2 {
                 continue;
             }
-            if self.joint_error(&pa, &detections[a]) > LEARN_MAX_ERROR_PX || self.joint_error(&pb, &detections[b]) > LEARN_MAX_ERROR_PX {
+            if self.joint_error(&pa, &detections[a]) > LEARN_MAX_ERROR_PX
+                || self.joint_error(&pb, &detections[b]) > LEARN_MAX_ERROR_PX
+            {
                 continue;
             }
             self.samples[e].push((pa - pb).norm());
@@ -457,7 +606,12 @@ impl BodySolver {
             // Left and right limbs are the same length.
             for (e, &(a, b)) in LINKS.iter().enumerate() {
                 let (ma, mb) = (mirror(a), mirror(b));
-                let Some(m) = LINKS.iter().position(|&(c, d)| (c, d) == (ma, mb) || (c, d) == (mb, ma)) else { continue };
+                let Some(m) = LINKS
+                    .iter()
+                    .position(|&(c, d)| (c, d) == (ma, mb) || (c, d) == (mb, ma))
+                else {
+                    continue;
+                };
                 if m == e {
                     continue;
                 }
@@ -479,12 +633,19 @@ impl BodySolver {
 /// The unit-z ray of a pixel in world space: the camera centre plus `ray * depth` is the point at that depth.
 fn ray_of(cam: &CameraModel, pixel: [f64; 2]) -> Vector3<f64> {
     let (cx, cy) = (f64::from(cam.width) * 0.5, f64::from(cam.height) * 0.5);
-    let dir = Vector3::new((pixel[0] - cx) / cam.focal_px, (pixel[1] - cy) / cam.focal_px, 1.0);
+    let dir = Vector3::new(
+        (pixel[0] - cx) / cam.focal_px,
+        (pixel[1] - cy) / cam.focal_px,
+        1.0,
+    );
     cam.rotation.transpose() * dir
 }
 
 /// A point's pixel and the derivative of that pixel with respect to the point.
-fn project_with_jacobian(cam: &CameraModel, p: &Vector3<f64>) -> Option<([f64; 2], nalgebra::Matrix2x3<f64>)> {
+fn project_with_jacobian(
+    cam: &CameraModel,
+    p: &Vector3<f64>,
+) -> Option<([f64; 2], nalgebra::Matrix2x3<f64>)> {
     let c = cam.rotation * p + cam.translation;
     if c[2] < 1e-3 {
         return None;

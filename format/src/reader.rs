@@ -96,10 +96,15 @@ fn chunk_at(bytes: &[u8], offset: usize) -> Result<Option<Chunk<'_>>, ()> {
     }))
 }
 
-fn json<T: serde::de::DeserializeOwned>(chunk: &Chunk<'_>, name: &'static str) -> Result<T, FormatError> {
+fn json<T: serde::de::DeserializeOwned>(
+    chunk: &Chunk<'_>,
+    name: &'static str,
+) -> Result<T, FormatError> {
     chunk.verify()?;
-    serde_json::from_slice(chunk.payload)
-        .map_err(|e| FormatError::Malformed { chunk: name, reason: e.to_string() })
+    serde_json::from_slice(chunk.payload).map_err(|e| FormatError::Malformed {
+        chunk: name,
+        reason: e.to_string(),
+    })
 }
 
 impl<'a> TakeFile<'a> {
@@ -113,7 +118,10 @@ impl<'a> TakeFile<'a> {
         }
         let version = u16::from_le_bytes([bytes[4], bytes[5]]);
         if version > VERSION {
-            return Err(FormatError::UnsupportedVersion { found: version, supported: VERSION });
+            return Err(FormatError::UnsupportedVersion {
+                found: version,
+                supported: VERSION,
+            });
         }
         let mut meta = None;
         let mut rig = None;
@@ -168,12 +176,19 @@ impl<'a> TakeFile<'a> {
 
     /// Total frames across the blocks.
     pub fn frame_count(&self) -> u64 {
-        self.blocks.iter().map(|b| b.first_frame + u64::from(b.frames)).max().unwrap_or(0)
+        self.blocks
+            .iter()
+            .map(|b| b.first_frame + u64::from(b.frames))
+            .max()
+            .unwrap_or(0)
     }
 
     /// Decodes block `index`: one column per rig column, `frames` samples each.
     pub fn read_block(&self, index: usize) -> Result<Vec<Vec<f32>>, FormatError> {
-        let block = self.blocks.get(index).ok_or(FormatError::Truncated("block index"))?;
+        let block = self
+            .blocks
+            .get(index)
+            .ok_or(FormatError::Truncated("block index"))?;
         let chunk = chunk_at(self.bytes, block.offset)
             .ok()
             .flatten()
@@ -202,7 +217,10 @@ impl<'a> TakeFile<'a> {
         take.calibration = self.calibration.clone();
         take.markers = self.markers.clone();
         take.columns = vec![vec![f32::NAN; total]; self.rig.columns()];
-        let mut report = ReadReport { truncated: self.truncated, bad_ranges: Vec::new() };
+        let mut report = ReadReport {
+            truncated: self.truncated,
+            bad_ranges: Vec::new(),
+        };
         for (i, block) in self.blocks.iter().enumerate() {
             match self.read_block(i) {
                 Ok(columns) => {
@@ -219,7 +237,10 @@ impl<'a> TakeFile<'a> {
 }
 
 fn malformed(reason: &str) -> FormatError {
-    FormatError::Malformed { chunk: "BLCK", reason: reason.to_owned() }
+    FormatError::Malformed {
+        chunk: "BLCK",
+        reason: reason.to_owned(),
+    }
 }
 
 /// Reads a whole take from `bytes`.

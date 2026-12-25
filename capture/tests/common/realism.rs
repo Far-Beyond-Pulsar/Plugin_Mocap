@@ -49,7 +49,14 @@ pub fn legs_only(k: usize) -> bool {
 impl Quality {
     /// A plain, noisy detector that sees the whole body.
     pub fn webcam() -> Self {
-        Self { sigma: 3.0, outliers: 0.03, dropout: 0.08, sync_jitter: 0.016, sees: everything, human: false }
+        Self {
+            sigma: 3.0,
+            outliers: 0.03,
+            dropout: 0.08,
+            sync_jitter: 0.016,
+            sees: everything,
+            human: false,
+        }
     }
 
     pub fn seeing(self, sees: fn(usize) -> bool) -> Self {
@@ -58,33 +65,59 @@ impl Quality {
 
     /// Observing a subject whose knees bend like a human's.
     pub fn human(self) -> Self {
-        Self { human: true, ..self }
+        Self {
+            human: true,
+            ..self
+        }
     }
 }
 
 /// One camera's detections of the subject at time `t`, in `quality`.
-pub fn observe_real(cam: &CameraModel, t: f64, noise: &mut Noise, quality: &Quality) -> Option<Vec<[f32; 3]>> {
+pub fn observe_real(
+    cam: &CameraModel,
+    t: f64,
+    noise: &mut Noise,
+    quality: &Quality,
+) -> Option<Vec<[f32; 3]>> {
     let when = t + quality.sync_jitter * (2.0 * noise.uniform() - 1.0);
-    let joints = if quality.human { human(when) } else { subject(when) };
+    let joints = if quality.human {
+        human(when)
+    } else {
+        subject(when)
+    };
     let points: Vec<[f32; 3]> = joints
         .iter()
         .enumerate()
         .map(|(k, &j)| {
-            let Some(p) = cam.project(j).filter(|p| (0.0..f64::from(cam.width)).contains(&p[0]) && (0.0..f64::from(cam.height)).contains(&p[1])) else {
+            let Some(p) = cam.project(j).filter(|p| {
+                (0.0..f64::from(cam.width)).contains(&p[0])
+                    && (0.0..f64::from(cam.height)).contains(&p[1])
+            }) else {
                 return [f32::NAN, f32::NAN, 0.0];
             };
             if !(quality.sees)(k) || noise.uniform() < quality.dropout {
                 return [f32::NAN, f32::NAN, 0.0];
             }
-            let wobble = if matches!(k, 9 | 10 | 15 | 16) { 1.7 } else { 1.0 };
-            let (mut dx, mut dy) = (quality.sigma * wobble * noise.gaussian(), quality.sigma * wobble * noise.gaussian());
+            let wobble = if matches!(k, 9 | 10 | 15 | 16) {
+                1.7
+            } else {
+                1.0
+            };
+            let (mut dx, mut dy) = (
+                quality.sigma * wobble * noise.gaussian(),
+                quality.sigma * wobble * noise.gaussian(),
+            );
             if noise.uniform() < quality.outliers {
                 let miss = 40.0 + 80.0 * noise.uniform();
                 let angle = std::f64::consts::TAU * noise.uniform();
                 (dx, dy) = (miss * angle.cos(), miss * angle.sin());
             }
             let score = 0.55 + 0.4 * noise.uniform();
-            [((p[0] + dx) / f64::from(cam.width)) as f32, ((p[1] + dy) / f64::from(cam.height)) as f32, score as f32]
+            [
+                ((p[0] + dx) / f64::from(cam.width)) as f32,
+                ((p[1] + dy) / f64::from(cam.height)) as f32,
+                score as f32,
+            ]
         })
         .collect();
     Some(points)
@@ -92,13 +125,28 @@ pub fn observe_real(cam: &CameraModel, t: f64, noise: &mut Noise, quality: &Qual
 
 /// Runs `seconds` of capture at 30 fps (the subject moving 2.5x real time) through
 /// the calibrator and solves.
-pub fn calibrate_real(cameras: &[CameraModel], qualities: &[Quality], seconds: f64) -> (Result<CameraRig, CalibrationError>, Calibrator) {
-    let specs = cameras.iter().map(|c| CameraSpec { id: c.id.clone(), width: c.width, height: c.height }).collect();
+pub fn calibrate_real(
+    cameras: &[CameraModel],
+    qualities: &[Quality],
+    seconds: f64,
+) -> (Result<CameraRig, CalibrationError>, Calibrator) {
+    let specs = cameras
+        .iter()
+        .map(|c| CameraSpec {
+            id: c.id.clone(),
+            width: c.width,
+            height: c.height,
+        })
+        .collect();
     let mut calibrator = Calibrator::new(specs);
     let mut noise = Noise(2024);
     for f in 0..(seconds * 30.0) as usize {
         let t = f as f64 / 30.0 * 2.5;
-        let views: Vec<Option<Vec<[f32; 3]>>> = cameras.iter().zip(qualities).map(|(c, q)| observe_real(c, t, &mut noise, q)).collect();
+        let views: Vec<Option<Vec<[f32; 3]>>> = cameras
+            .iter()
+            .zip(qualities)
+            .map(|(c, q)| observe_real(c, t, &mut noise, q))
+            .collect();
         let refs: Vec<Option<&[[f32; 3]]>> = views.iter().map(|v| v.as_deref()).collect();
         calibrator.offer(&refs);
     }
@@ -108,7 +156,10 @@ pub fn calibrate_real(cameras: &[CameraModel], qualities: &[Quality], seconds: f
 
 /// How far a found camera is from the truth: (metres, degrees of view direction).
 pub fn camera_error(found: &CameraModel, real: &CameraModel) -> (f64, f64) {
-    let (p, q) = (Vector3::from_row_slice(&found.position()), Vector3::from_row_slice(&real.position()));
+    let (p, q) = (
+        Vector3::from_row_slice(&found.position()),
+        Vector3::from_row_slice(&real.position()),
+    );
     ((p - q).norm(), angle_deg(found.forward(), real.forward()))
 }
 

@@ -43,27 +43,40 @@ impl SessionModel {
     /// Writes the take's motion beside this editor's file and imports it, as an editor task; the status line says how it
     /// went. Nothing in the project is overwritten.
     pub fn make_animation(&mut self) {
-        let (Some(take), Some(character)) = (self.take.clone(), self.character()) else { return };
+        let (Some(take), Some(character)) = (self.take.clone(), self.character()) else {
+            return;
+        };
         self.making_animation = true;
         let file = free_file(&self.path, &take.meta.name);
         let slot = Arc::clone(&self.animation_slot);
         let title = t!("Mocap.Task.MakeAnimation", name = take.meta.name).to_string();
-        editor_task_queue::global().submit(TaskDescription::new(title, "mocap.file", TaskDuration::Short), move |ctx| {
-            ctx.set_phase("Posing the character");
-            let made = take_to_bvh(&take, &character)
-                .and_then(|text| virtual_fs::write_file(&file, text.as_bytes()).map_err(|error| error.to_string()));
-            *slot.lock() = Some(match &made {
-                Ok(()) if import(&file) => t!("Mocap.Status.AnimationImporting", path = file.display()).to_string(),
-                Ok(()) => t!("Mocap.Status.AnimationNotImported", path = file.display()).to_string(),
-                Err(error) => t!("Mocap.Status.NoAnimation", error = error).to_string(),
-            });
-            made
-        });
+        editor_task_queue::global().submit(
+            TaskDescription::new(title, "mocap.file", TaskDuration::Short),
+            move |ctx| {
+                ctx.set_phase("Posing the character");
+                let made = take_to_bvh(&take, &character).and_then(|text| {
+                    virtual_fs::write_file(&file, text.as_bytes())
+                        .map_err(|error| error.to_string())
+                });
+                *slot.lock() = Some(match &made {
+                    Ok(()) if import(&file) => {
+                        t!("Mocap.Status.AnimationImporting", path = file.display()).to_string()
+                    }
+                    Ok(()) => {
+                        t!("Mocap.Status.AnimationNotImported", path = file.display()).to_string()
+                    }
+                    Err(error) => t!("Mocap.Status.NoAnimation", error = error).to_string(),
+                });
+                made
+            },
+        );
     }
 
     /// Takes in what the task ended with.
     pub(super) fn take_animation_result(&mut self) -> bool {
-        let Some(status) = self.animation_slot.lock().take() else { return false };
+        let Some(status) = self.animation_slot.lock().take() else {
+            return false;
+        };
         self.making_animation = false;
         self.status = status;
         true
@@ -73,22 +86,42 @@ impl SessionModel {
 /// The first `.bvh` named `name` beside `beside` that does not exist yet.
 fn free_file(beside: &Path, name: &str) -> PathBuf {
     // The name is the recording's; a file of one may come from anywhere.
-    let name: String = name.chars().map(|c| if c.is_alphanumeric() || " -_".contains(c) { c } else { '_' }).collect();
+    let name: String = name
+        .chars()
+        .map(|c| {
+            if c.is_alphanumeric() || " -_".contains(c) {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
     let first = std::iter::once(beside.with_file_name(format!("{name}.bvh")));
     let others = (2..).map(|n| beside.with_file_name(format!("{name}_{n}.bvh")));
-    first.chain(others).find(|file| !virtual_fs::is_file(file)).unwrap_or_else(|| beside.with_extension("bvh"))
+    first
+        .chain(others)
+        .find(|file| !virtual_fs::is_file(file))
+        .unwrap_or_else(|| beside.with_extension("bvh"))
 }
 
 /// Starts the import of `file` as the project imports such files. False when nothing takes them (the plugin that does is
 /// off) or no project is open.
 fn import(file: &Path) -> bool {
-    let (Some(project), Some(importer)) = (engine_state::get_project_path(), asset_import::importer_for("bvh")) else {
+    let (Some(project), Some(importer)) = (
+        engine_state::get_project_path(),
+        asset_import::importer_for("bvh"),
+    ) else {
         return false;
     };
     let folder = file.parent().unwrap_or(Path::new(""));
     let options = importer.stored_options(&importer.asset_path(folder, file), "bvh", None);
     let options = Arc::new(Mutex::new(options));
-    asset_import::submit_import(PathBuf::from(project), vec![file.to_path_buf()], ImportMode::Link, options);
+    asset_import::submit_import(
+        PathBuf::from(project),
+        vec![file.to_path_buf()],
+        ImportMode::Link,
+        options,
+    );
     true
 }
 
@@ -101,8 +134,12 @@ mod tests {
         let folder = tempfile::tempdir().expect("a folder");
         let take = folder.path().join("session.mocap");
         assert_eq!(free_file(&take, "walk"), folder.path().join("walk.bvh"));
-        engine_fs::virtual_fs::write_file(&folder.path().join("walk.bvh"), b"mine").expect("written");
+        engine_fs::virtual_fs::write_file(&folder.path().join("walk.bvh"), b"mine")
+            .expect("written");
         assert_eq!(free_file(&take, "walk"), folder.path().join("walk_2.bvh"));
-        assert_eq!(free_file(&take, "../walk"), folder.path().join("___walk.bvh"));
+        assert_eq!(
+            free_file(&take, "../walk"),
+            folder.path().join("___walk.bvh")
+        );
     }
 }

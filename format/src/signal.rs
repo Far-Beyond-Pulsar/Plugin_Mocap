@@ -24,7 +24,12 @@ fn smoothing(cutoff: f32, dt: f32) -> f32 {
 impl OneEuro {
     /// A filter with the given tuning.
     pub fn new(min_cutoff: f32, beta: f32) -> Self {
-        Self { min_cutoff, beta, derivative_cutoff: 1.0, previous: None }
+        Self {
+            min_cutoff,
+            beta,
+            derivative_cutoff: 1.0,
+            previous: None,
+        }
     }
 
     /// Forgets history (a gap, a seek).
@@ -63,7 +68,10 @@ pub struct QuatFilter {
 impl QuatFilter {
     /// A filter with the given tuning.
     pub fn new(min_cutoff: f32, beta: f32) -> Self {
-        Self { axes: std::array::from_fn(|_| OneEuro::new(min_cutoff, beta)), last: None }
+        Self {
+            axes: std::array::from_fn(|_| OneEuro::new(min_cutoff, beta)),
+            last: None,
+        }
     }
 
     /// Filters `q` (x, y, z, w).

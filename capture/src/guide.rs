@@ -103,11 +103,22 @@ impl Features {
     /// arm, a thigh), and a feature whose keypoints are missing is `None`. `None`
     /// overall only when no bone at all gives a scale.
     pub fn measure(points: &[[f32; 3]], aspect: f32) -> Option<Self> {
-        let at = |i: usize| points.get(i).filter(|p| p[0].is_finite() && p[1].is_finite() && p[2] >= GUIDE_MIN_SCORE).map(|p| [p[0] * aspect, p[1]]);
-        let dist = |a: usize, b: usize| Some(((at(a)?[0] - at(b)?[0]).powi(2) + (at(a)?[1] - at(b)?[1]).powi(2)).sqrt());
-        let mid = |a: usize, b: usize| Some([(at(a)?[0] + at(b)?[0]) * 0.5, (at(a)?[1] + at(b)?[1]) * 0.5]);
+        let at = |i: usize| {
+            points
+                .get(i)
+                .filter(|p| p[0].is_finite() && p[1].is_finite() && p[2] >= GUIDE_MIN_SCORE)
+                .map(|p| [p[0] * aspect, p[1]])
+        };
+        let dist = |a: usize, b: usize| {
+            Some(((at(a)?[0] - at(b)?[0]).powi(2) + (at(a)?[1] - at(b)?[1]).powi(2)).sqrt())
+        };
+        let mid = |a: usize, b: usize| {
+            Some([(at(a)?[0] + at(b)?[0]) * 0.5, (at(a)?[1] + at(b)?[1]) * 0.5])
+        };
         // The unit of length: a torso, or a bone that stands in for one (its usual ratio to a torso).
-        let torso = mid(5, 6).zip(mid(11, 12)).map(|(s, h)| ((s[0] - h[0]).powi(2) + (s[1] - h[1]).powi(2)).sqrt());
+        let torso = mid(5, 6)
+            .zip(mid(11, 12))
+            .map(|(s, h)| ((s[0] - h[0]).powi(2) + (s[1] - h[1]).powi(2)).sqrt());
         let scale = torso
             .or(dist(5, 11))
             .or(dist(6, 12))
@@ -122,14 +133,19 @@ impl Features {
             .filter(|l| *l >= 0.02)?;
         // A wrist above its shoulder, or (shoulder unseen) above the nose, which is about
         // half a torso higher than the shoulder line.
-        let up = |wrist: usize, shoulder: usize| Some(match at(shoulder) {
-            Some(s) => (s[1] - at(wrist)?[1]) / scale,
-            None => (at(0)?[1] - at(wrist)?[1]) / scale + 0.46,
-        });
+        let up = |wrist: usize, shoulder: usize| {
+            Some(match at(shoulder) {
+                Some(s) => (s[1] - at(wrist)?[1]) / scale,
+                None => (at(0)?[1] - at(wrist)?[1]) / scale + 0.46,
+            })
+        };
         let over_head = |wrist: usize| Some((at(0)?[1] - at(wrist)?[1]) / scale);
-        let out = |wrist: usize, shoulder: usize| Some((at(wrist)?[0] - at(shoulder)?[0]).abs() / scale);
+        let out =
+            |wrist: usize, shoulder: usize| Some((at(wrist)?[0] - at(shoulder)?[0]).abs() / scale);
         let height = |joint: usize| Some(at(joint)?[1] / scale);
-        let shoulder_width = dist(5, 6).map(|d| d / scale).or(dist(11, 12).map(|d| d * 1.7 / scale));
+        let shoulder_width = dist(5, 6)
+            .map(|d| d / scale)
+            .or(dist(11, 12).map(|d| d * 1.7 / scale));
         Some(Self {
             left_up: up(9, 5),
             right_up: up(10, 6),
@@ -150,7 +166,10 @@ impl Features {
     /// view that sees the most, so no camera has to see the whole body (one may see only
     /// the arms and another only the legs).
     pub fn measure_all(views: &[(&[[f32; 3]], f32)]) -> Option<Self> {
-        let mut all: Vec<Self> = views.iter().filter_map(|(points, aspect)| Self::measure(points, *aspect)).collect();
+        let mut all: Vec<Self> = views
+            .iter()
+            .filter_map(|(points, aspect)| Self::measure(points, *aspect))
+            .collect();
         all.sort_by_key(|f| std::cmp::Reverse(f.known()));
         let pick = |get: fn(&Self) -> Option<f32>| all.iter().find_map(get);
         (!all.is_empty()).then(|| Self {
@@ -171,10 +190,23 @@ impl Features {
 
     /// How many features are known.
     fn known(&self) -> usize {
-        [self.left_up, self.right_up, self.left_over_head, self.right_over_head, self.left_out, self.right_out, self.wrists_apart, self.left_wrist, self.right_wrist, self.left_knee, self.right_knee, self.shoulders]
-            .iter()
-            .flatten()
-            .count()
+        [
+            self.left_up,
+            self.right_up,
+            self.left_over_head,
+            self.right_over_head,
+            self.left_out,
+            self.right_out,
+            self.wrists_apart,
+            self.left_wrist,
+            self.right_wrist,
+            self.left_knee,
+            self.right_knee,
+            self.shoulders,
+        ]
+        .iter()
+        .flatten()
+        .count()
     }
 }
 
@@ -182,7 +214,11 @@ impl Features {
 #[derive(Clone, Debug, PartialEq)]
 pub enum GuideState {
     /// Waiting for (or watching) a step.
-    Step { step: Step, progress: f32, detected: bool },
+    Step {
+        step: Step,
+        progress: f32,
+        detected: bool,
+    },
     /// Every step is done.
     Finished,
 }
@@ -200,8 +236,17 @@ impl Window {
     }
 
     fn range(&self) -> f32 {
-        let (lo, hi) = self.samples.iter().fold((f32::INFINITY, f32::NEG_INFINITY), |(lo, hi), (_, v)| (lo.min(*v), hi.max(*v)));
-        if lo > hi { 0.0 } else { hi - lo }
+        let (lo, hi) = self
+            .samples
+            .iter()
+            .fold((f32::INFINITY, f32::NEG_INFINITY), |(lo, hi), (_, v)| {
+                (lo.min(*v), hi.max(*v))
+            });
+        if lo > hi {
+            0.0
+        } else {
+            hi - lo
+        }
     }
 
     /// Half-cycles: how many times the signal crosses its mean by more than a hysteresis band.
@@ -214,7 +259,13 @@ impl Window {
         let band = self.range() * 0.2;
         let (mut count, mut side) = (0, 0i8);
         for (_, v) in &self.samples {
-            let now = if *v > mean + band { 1 } else if *v < mean - band { -1 } else { 0 };
+            let now = if *v > mean + band {
+                1
+            } else if *v < mean - band {
+                -1
+            } else {
+                0
+            };
             if now != 0 && now != side {
                 count += usize::from(side != 0);
                 side = now;
@@ -275,7 +326,18 @@ impl Default for Guide {
 impl Guide {
     /// A guide at the first step.
     pub fn new() -> Self {
-        Self { index: 0, skipped: Vec::new(), held_since: None, a: Window::default(), b: Window::default(), turn: TurnTrack::default(), progress: 0.0, detected: false, last_present: f64::NEG_INFINITY, hint: String::new() }
+        Self {
+            index: 0,
+            skipped: Vec::new(),
+            held_since: None,
+            a: Window::default(),
+            b: Window::default(),
+            turn: TurnTrack::default(),
+            progress: 0.0,
+            detected: false,
+            last_present: f64::NEG_INFINITY,
+            hint: String::new(),
+        }
     }
 
     /// Why the step is not completing yet, or how it is going: for the screen.
@@ -290,13 +352,22 @@ impl Guide {
 
     /// Steps done, in order (skipped ones excluded).
     pub fn completed(&self) -> Vec<Step> {
-        Step::ALL.iter().take(self.index).filter(|s| !self.skipped.contains(s)).copied().collect()
+        Step::ALL
+            .iter()
+            .take(self.index)
+            .filter(|s| !self.skipped.contains(s))
+            .copied()
+            .collect()
     }
 
     /// Where the guide is.
     pub fn state(&self) -> GuideState {
         match self.current() {
-            Some(step) => GuideState::Step { step, progress: self.progress, detected: self.detected },
+            Some(step) => GuideState::Step {
+                step,
+                progress: self.progress,
+                detected: self.detected,
+            },
             None => GuideState::Finished,
         }
     }
@@ -337,16 +408,32 @@ impl Guide {
                 self.held_since = None;
                 self.progress = 0.0;
             }
-            self.hint = "I can't see you: stand where the cameras can see your upper body".to_owned();
+            self.hint =
+                "I can't see you: stand where the cameras can see your upper body".to_owned();
             return None;
         };
         let done = match step {
-            Step::Neutral => self.hold(t, f.left_up.zip(f.right_up).is_some_and(|(l, r)| l < -0.2 && r < -0.2)),
-            Step::RaiseLeftHand => self.raise_hand(t, "left", (f.left_up, f.left_over_head), f.right_up),
-            Step::RaiseRightHand => self.raise_hand(t, "right", (f.right_up, f.right_over_head), f.left_up),
+            Step::Neutral => self.hold(
+                t,
+                f.left_up
+                    .zip(f.right_up)
+                    .is_some_and(|(l, r)| l < -0.2 && r < -0.2),
+            ),
+            Step::RaiseLeftHand => {
+                self.raise_hand(t, "left", (f.left_up, f.left_over_head), f.right_up)
+            }
+            Step::RaiseRightHand => {
+                self.raise_hand(t, "right", (f.right_up, f.right_over_head), f.left_up)
+            }
             Step::ArmsOut => {
-                let level = f.left_up.zip(f.right_up).is_none_or(|(l, r)| l.abs() < 0.45 && r.abs() < 0.45);
-                let wide = f.wrists_apart.is_some_and(|a| a > 2.0) || f.left_out.zip(f.right_out).is_some_and(|(l, r)| l > 0.7 && r > 0.7);
+                let level = f
+                    .left_up
+                    .zip(f.right_up)
+                    .is_none_or(|(l, r)| l.abs() < 0.45 && r.abs() < 0.45);
+                let wide = f.wrists_apart.is_some_and(|a| a > 2.0)
+                    || f.left_out
+                        .zip(f.right_out)
+                        .is_some_and(|(l, r)| l > 0.7 && r > 0.7);
                 self.hold(t, wide && level)
             }
             Step::SwingArms => self.motion(t, f.left_wrist, f.right_wrist, 0.45, 4, 0.0),
@@ -363,16 +450,33 @@ impl Guide {
 
     /// A hand raised (above its shoulder, or above the head) and held, with a hint when it is
     /// not yet working: which hand, how high, or that the wrist cannot be seen.
-    fn raise_hand(&mut self, t: f64, side: &str, mine: (Option<f32>, Option<f32>), other_up: Option<f32>) -> bool {
+    fn raise_hand(
+        &mut self,
+        t: f64,
+        side: &str,
+        mine: (Option<f32>, Option<f32>),
+        other_up: Option<f32>,
+    ) -> bool {
         let (up, over_head) = mine;
         let raised = up.is_some_and(|u| u > HAND_UP) || over_head.is_some_and(|h| h > -0.05);
         let other_raised = other_up.is_some_and(|u| u > HAND_UP);
         self.hint = match (raised, up.or(over_head), other_raised) {
             (true, ..) => "Good: hold it there".to_owned(),
-            (false, None, _) if other_raised => format!("That is the other hand: raise your {} hand (the one on your {side})", side.to_uppercase()),
-            (false, None, _) => format!("I can't see your {side} wrist clearly: keep your {side} arm in view of a camera"),
-            (false, Some(_), true) => format!("That is the other hand: raise your {} hand (the one on your {side})", side.to_uppercase()),
-            (false, Some(u), false) => format!("Raise your {side} hand higher: {:.0}% of the way", (u / HAND_UP * 100.0).clamp(0.0, 99.0)),
+            (false, None, _) if other_raised => format!(
+                "That is the other hand: raise your {} hand (the one on your {side})",
+                side.to_uppercase()
+            ),
+            (false, None, _) => format!(
+                "I can't see your {side} wrist clearly: keep your {side} arm in view of a camera"
+            ),
+            (false, Some(_), true) => format!(
+                "That is the other hand: raise your {} hand (the one on your {side})",
+                side.to_uppercase()
+            ),
+            (false, Some(u), false) => format!(
+                "Raise your {side} hand higher: {:.0}% of the way",
+                (u / HAND_UP * 100.0).clamp(0.0, 99.0)
+            ),
         };
         self.hold(t, raised)
     }
@@ -397,7 +501,15 @@ impl Guide {
 
     /// Two signals both swinging by `amplitude` torso lengths, with at least
     /// `half_cycles` crossings in the window, at `min_rate` half-cycles per second when given.
-    fn motion(&mut self, t: f64, a: Option<f32>, b: Option<f32>, amplitude: f32, half_cycles: usize, min_rate: f64) -> bool {
+    fn motion(
+        &mut self,
+        t: f64,
+        a: Option<f32>,
+        b: Option<f32>,
+        amplitude: f32,
+        half_cycles: usize,
+        min_rate: f64,
+    ) -> bool {
         let (Some(a), Some(b)) = (a, b) else {
             self.detected = false;
             return false;
@@ -406,9 +518,17 @@ impl Guide {
         self.b.push(t, b, WINDOW_S);
         let swing = self.a.range().min(self.b.range()) >= amplitude;
         let cycles = self.a.half_cycles().min(self.b.half_cycles());
-        let rate = if self.a.duration() > 0.5 { cycles as f64 / self.a.duration() } else { 0.0 };
+        let rate = if self.a.duration() > 0.5 {
+            cycles as f64 / self.a.duration()
+        } else {
+            0.0
+        };
         self.detected = swing && cycles >= 2 && rate >= min_rate * 0.6;
-        self.progress = if swing { (cycles as f32 / half_cycles as f32).min(1.0) } else { 0.0 };
+        self.progress = if swing {
+            (cycles as f32 / half_cycles as f32).min(1.0)
+        } else {
+            0.0
+        };
         swing && cycles >= half_cycles && rate >= min_rate
     }
 
@@ -420,7 +540,13 @@ impl Guide {
         };
         self.turn.max = self.turn.max.max(w);
         let (wide, narrow) = (self.turn.max * 0.8, self.turn.max * 0.45);
-        let mode = if w >= wide { 1 } else if w <= narrow { -1 } else { 0 };
+        let mode = if w >= wide {
+            1
+        } else if w <= narrow {
+            -1
+        } else {
+            0
+        };
         if mode != 0 && mode != self.turn.mode {
             if self.turn.mode != 0 || self.turn.last.is_some() {
                 if mode == 1 {

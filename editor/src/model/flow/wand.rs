@@ -1,10 +1,10 @@
 //! Calibrating the cameras from a moving light: every camera's frames are searched for the one bright
 //! point, the moments several cameras saw it together are collected, and the solve runs as an editor task.
 
-use rust_i18n::t;
 use super::{CalibrationFlow, Method, Phase, SessionModel, SYNC_WINDOW_S};
 use editor_task_queue::{TaskDescription, TaskDuration};
 use mocap_capture::{CameraSpec, Check, LightTracker, WandCalibrator, WAND_SAMPLES_TARGET};
+use rust_i18n::t;
 use std::sync::Arc;
 
 /// What a camera last showed.
@@ -29,7 +29,14 @@ impl CalibrationFlow {
             .zip(&self.wand_views)
             .filter_map(|(id, v)| {
                 let spot = v.spot?;
-                Some((id.clone(), [(spot[0] / f64::from(v.size.0.max(1))) as f32, (spot[1] / f64::from(v.size.1.max(1))) as f32, 1.0]))
+                Some((
+                    id.clone(),
+                    [
+                        (spot[0] / f64::from(v.size.0.max(1))) as f32,
+                        (spot[1] / f64::from(v.size.1.max(1))) as f32,
+                        1.0,
+                    ],
+                ))
             })
             .collect()
     }
@@ -39,7 +46,16 @@ impl CalibrationFlow {
         self.wand_cams
             .iter()
             .enumerate()
-            .map(|(i, id)| (id.clone(), self.wand_seen.get(i).copied().unwrap_or(0), self.wand_coverage.get(i).copied().unwrap_or(0.0), self.wand_views.get(i).map_or("learning the picture", |v| v.tracker.status())))
+            .map(|(i, id)| {
+                (
+                    id.clone(),
+                    self.wand_seen.get(i).copied().unwrap_or(0),
+                    self.wand_coverage.get(i).copied().unwrap_or(0.0),
+                    self.wand_views
+                        .get(i)
+                        .map_or("learning the picture", |v| v.tracker.status()),
+                )
+            })
             .collect()
     }
 }
@@ -47,7 +63,12 @@ impl CalibrationFlow {
 impl SessionModel {
     /// The running cameras (sources with video that are not a pose tracker).
     pub fn video_camera_count(&self) -> usize {
-        self.sources.iter().filter(|s| s.descriptor.has_video && !s.descriptor.id.starts_with("pose:") && s.running()).count()
+        self.sources
+            .iter()
+            .filter(|s| {
+                s.descriptor.has_video && !s.descriptor.id.starts_with("pose:") && s.running()
+            })
+            .count()
     }
 
     /// Starts collecting the light from every running camera.
@@ -55,14 +76,24 @@ impl SessionModel {
         let mut ids = Vec::new();
         let mut specs = Vec::new();
         let mut views = Vec::new();
-        for s in self.sources.iter().filter(|s| s.descriptor.has_video && !s.descriptor.id.starts_with("pose:") && s.running()) {
+        for s in self.sources.iter().filter(|s| {
+            s.descriptor.has_video && !s.descriptor.id.starts_with("pose:") && s.running()
+        }) {
             let Some(frame) = s.video.latest() else {
                 self.status = t!("Mocap.Status.NoFrameYet", id = s.descriptor.id).to_string();
                 return;
             };
             ids.push(s.descriptor.id.clone());
-            specs.push(CameraSpec { id: s.descriptor.id.clone(), width: frame.width, height: frame.height });
-            views.push(WandView { size: (frame.width, frame.height), tracker: LightTracker::new(), ..WandView::default() });
+            specs.push(CameraSpec {
+                id: s.descriptor.id.clone(),
+                width: frame.width,
+                height: frame.height,
+            });
+            views.push(WandView {
+                size: (frame.width, frame.height),
+                tracker: LightTracker::new(),
+                ..WandView::default()
+            });
         }
         if ids.len() < 2 {
             self.status = t!("Mocap.Status.LightNeedsTwo").to_string();
@@ -86,11 +117,17 @@ impl SessionModel {
         let Self { sources, calib, .. } = self;
         let mut fresh = false;
         for (i, id) in calib.wand_cams.clone().iter().enumerate() {
-            let Some(entry) = sources.iter().find(|s| s.descriptor.id == *id && s.running()) else {
-                calib.phase = Phase::Failed(t!("Mocap.Status.StoppedWhileCalibrating", id = id).to_string());
+            let Some(entry) = sources
+                .iter()
+                .find(|s| s.descriptor.id == *id && s.running())
+            else {
+                calib.phase =
+                    Phase::Failed(t!("Mocap.Status.StoppedWhileCalibrating", id = id).to_string());
                 return true;
             };
-            let Some(frame) = entry.video.latest() else { continue };
+            let Some(frame) = entry.video.latest() else {
+                continue;
+            };
             let view = &mut calib.wand_views[i];
             if frame.sequence == view.seq {
                 continue;
@@ -105,8 +142,22 @@ impl SessionModel {
         if !fresh {
             return false;
         }
-        let newest = calib.wand_views.iter().map(|v| v.time_s).fold(f64::NEG_INFINITY, f64::max);
-        let pixels: Vec<Option<[f64; 2]>> = calib.wand_views.iter().map(|v| if newest - v.time_s <= SYNC_WINDOW_S { v.spot } else { None }).collect();
+        let newest = calib
+            .wand_views
+            .iter()
+            .map(|v| v.time_s)
+            .fold(f64::NEG_INFINITY, f64::max);
+        let pixels: Vec<Option<[f64; 2]>> = calib
+            .wand_views
+            .iter()
+            .map(|v| {
+                if newest - v.time_s <= SYNC_WINDOW_S {
+                    v.spot
+                } else {
+                    None
+                }
+            })
+            .collect();
         let mut solve = false;
         if let Some(wand) = calib.wand.as_mut() {
             wand.offer(&pixels);
@@ -123,22 +174,57 @@ impl SessionModel {
 
     /// Solves with what was collected (as an editor task).
     pub fn solve_wand_calibration(&mut self) {
-        let Some(wand) = self.calib.wand.clone() else { return };
+        let Some(wand) = self.calib.wand.clone() else {
+            return;
+        };
         if self.calib.phase != Phase::Guiding {
             return;
         }
         self.calib.phase = Phase::Solving;
         let (slot, distance) = (Arc::clone(&self.calib.slot), self.calib.wand_distance);
-        let description = TaskDescription::new("Solve camera calibration from a light", "mocap.calibration", TaskDuration::Long);
+        let description = TaskDescription::new(
+            "Solve camera calibration from a light",
+            "mocap.calibration",
+            TaskDuration::Long,
+        );
         editor_task_queue::global().submit(description, move |ctx| {
             ctx.set_phase("Adjusting the cameras");
             let result = wand.solve((0, 1, distance)).map(|r| {
                 let ids: Vec<String> = r.rig.cameras.iter().map(|c| c.id.clone()).collect();
-                let mut checks = vec![Check { name: "Reprojection", passed: r.rig.rms_px < 1.0, detail: t!("Mocap.Check.ReprojectionDetail", rms = format!("{:.2}", r.rig.rms_px), points = r.points).to_string() }];
+                let mut checks = vec![Check {
+                    name: "Reprojection",
+                    passed: r.rig.rms_px < 1.0,
+                    detail: t!(
+                        "Mocap.Check.ReprojectionDetail",
+                        rms = format!("{:.2}", r.rig.rms_px),
+                        points = r.points
+                    )
+                    .to_string(),
+                }];
                 for (i, id) in ids.iter().enumerate() {
                     let (focal, k1, k2) = r.lens[i];
-                    checks.push(Check { name: "Lens", passed: true, detail: t!("Mocap.Check.LensDetail", id = id, focal = format!("{focal:.0}"), k1 = format!("{k1:+.3}"), k2 = format!("{k2:+.3}")).to_string() });
-                    checks.push(Check { name: "Coverage", passed: r.coverage[i] >= 0.5, detail: t!("Mocap.Check.CoverageDetail", id = id, percent = format!("{:.0}", r.coverage[i] * 100.0)).to_string() });
+                    checks.push(Check {
+                        name: "Lens",
+                        passed: true,
+                        detail: t!(
+                            "Mocap.Check.LensDetail",
+                            id = id,
+                            focal = format!("{focal:.0}"),
+                            k1 = format!("{k1:+.3}"),
+                            k2 = format!("{k2:+.3}")
+                        )
+                        .to_string(),
+                    });
+                    checks.push(Check {
+                        name: "Coverage",
+                        passed: r.coverage[i] >= 0.5,
+                        detail: t!(
+                            "Mocap.Check.CoverageDetail",
+                            id = id,
+                            percent = format!("{:.0}", r.coverage[i] * 100.0)
+                        )
+                        .to_string(),
+                    });
                 }
                 (r.rig, checks)
             });

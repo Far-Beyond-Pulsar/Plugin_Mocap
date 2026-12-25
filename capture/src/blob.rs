@@ -101,10 +101,18 @@ pub fn find_light(frame: &VideoFrame) -> Option<LightSpot> {
     if !(MIN_AREA..=MAX_AREA).contains(&area) {
         return None;
     }
-    if patches.get(1).is_some_and(|second| sw < second.0 * f64::from(DOMINANCE)) {
+    if patches
+        .get(1)
+        .is_some_and(|second| sw < second.0 * f64::from(DOMINANCE))
+    {
         return None;
     }
-    Some(LightSpot { x: swx / sw, y: swy / sw, area, peak: top })
+    Some(LightSpot {
+        x: swx / sw,
+        y: swy / sw,
+        area,
+        peak: top,
+    })
 }
 
 /// Finds a moving light in a lit room, where a plain "brightest point" would find a monitor or a window: it learns
@@ -131,7 +139,10 @@ const WARM_UP: u32 = 8;
 impl LightTracker {
     /// A tracker that has seen nothing yet.
     pub fn new() -> Self {
-        Self { status: "learning the picture", ..Self::default() }
+        Self {
+            status: "learning the picture",
+            ..Self::default()
+        }
     }
 
     /// Why the last frame gave what it gave: for showing to the person waving the light.
@@ -173,7 +184,11 @@ impl LightTracker {
             return None;
         }
         self.frames += 1;
-        let rise: Vec<f32> = small.iter().zip(&self.background).map(|(s, b)| s - b).collect();
+        let rise: Vec<f32> = small
+            .iter()
+            .zip(&self.background)
+            .map(|(s, b)| s - b)
+            .collect();
         let lit = |i: usize| rise[i] >= MIN_RISE && small[i] >= MIN_LEVEL;
         // Learn: quickly at first, then slowly, and hardly at all where something just lit up.
         let rate = if self.frames < WARM_UP { 0.4 } else { 0.03 };
@@ -221,24 +236,43 @@ impl LightTracker {
         };
         let count = cells.len();
         if count > MAX_CELLS {
-            self.status = "too much light changed: keep the room steady, only the light should move";
+            self.status =
+                "too much light changed: keep the room steady, only the light should move";
             return None;
         }
-        if patches.get(1).is_some_and(|second| *weight < second.0 * 1.4) {
+        if patches
+            .get(1)
+            .is_some_and(|second| *weight < second.0 * 1.4)
+        {
             self.status = "more than one bright point is moving: cover the others";
             return None;
         }
         // The exact spot, from the full-resolution pixels around the patch.
-        let (sx, sy) = cells.iter().fold((0.0f64, 0.0f64), |(ax, ay), &i| (ax + (i % cw) as f64, ay + (i / cw) as f64));
-        let (cx, cy) = ((sx / count as f64 + 0.5) * CELL as f64, (sy / count as f64 + 0.5) * CELL as f64);
+        let (sx, sy) = cells.iter().fold((0.0f64, 0.0f64), |(ax, ay), &i| {
+            (ax + (i % cw) as f64, ay + (i / cw) as f64)
+        });
+        let (cx, cy) = (
+            (sx / count as f64 + 0.5) * CELL as f64,
+            (sy / count as f64 + 0.5) * CELL as f64,
+        );
         let reach = (CELL as f64 * (2.0 + (count as f64).sqrt())).ceil() as i64;
-        let (x0, x1) = ((cx as i64 - reach).max(0), (cx as i64 + reach).min(w as i64 - 1));
-        let (y0, y1) = ((cy as i64 - reach).max(0), (cy as i64 + reach).min(h as i64 - 1));
+        let (x0, x1) = (
+            (cx as i64 - reach).max(0),
+            (cx as i64 + reach).min(w as i64 - 1),
+        );
+        let (y0, y1) = (
+            (cy as i64 - reach).max(0),
+            (cy as i64 + reach).min(h as i64 - 1),
+        );
         let value = |x: i64, y: i64| {
             let i = (y as usize * w + x as usize) * 4;
             data[i].max(data[i + 1]).max(data[i + 2])
         };
-        let peak = (y0..=y1).flat_map(|y| (x0..=x1).map(move |x| (x, y))).map(|(x, y)| value(x, y)).max().unwrap_or(0);
+        let peak = (y0..=y1)
+            .flat_map(|y| (x0..=x1).map(move |x| (x, y)))
+            .map(|(x, y)| value(x, y))
+            .max()
+            .unwrap_or(0);
         if peak < MIN_LEVEL as u8 {
             self.status = "the bright point is too dim";
             return None;
@@ -262,6 +296,11 @@ impl LightTracker {
             return None;
         }
         self.status = "seeing the light";
-        Some(LightSpot { x: swx / sw, y: swy / sw, area, peak })
+        Some(LightSpot {
+            x: swx / sw,
+            y: swy / sw,
+            area,
+            peak,
+        })
     }
 }

@@ -35,14 +35,19 @@ const COVERAGE_ROWS: usize = 3;
 #[derive(Clone, Debug, PartialEq)]
 pub enum WandError {
     TooFewCameras,
-    TooFewSamples { have: usize, need: usize },
+    TooFewSamples {
+        have: usize,
+        need: usize,
+    },
     /// No two cameras saw the light together often enough.
     NoPair,
     /// These cameras could not be tied to the rest (too few shared points).
     Unplaced(Vec<String>),
     /// The two cameras the scale is taken from are not both calibrated or too close together.
     BadScale,
-    PoorFit { rms: f64 },
+    PoorFit {
+        rms: f64,
+    },
 }
 
 impl fmt::Display for WandError {
@@ -86,7 +91,11 @@ impl WandCalibrator {
     /// A calibrator for `cameras` (index = position in every sample).
     pub fn new(cameras: Vec<CameraSpec>) -> Self {
         let last = vec![None; cameras.len()];
-        Self { cameras, samples: Vec::new(), last }
+        Self {
+            cameras,
+            samples: Vec::new(),
+            last,
+        }
     }
 
     /// Moments kept so far.
@@ -107,15 +116,22 @@ impl WandCalibrator {
     /// Offers one moment: `pixels[i]` is where camera `i` saw the light. Kept when at least two cameras saw
     /// it and it has moved since the last kept one. True when kept.
     pub fn offer(&mut self, pixels: &[Option<[f64; 2]>]) -> bool {
-        let views: Vec<Option<[f64; 2]>> = (0..self.cameras.len()).map(|i| pixels.get(i).copied().flatten()).collect();
+        let views: Vec<Option<[f64; 2]>> = (0..self.cameras.len())
+            .map(|i| pixels.get(i).copied().flatten())
+            .collect();
         if views.iter().flatten().count() < 2 || self.full() {
             return false;
         }
-        let moved = views.iter().zip(&self.last).any(|(now, before)| match (now, before) {
-            (Some(a), Some(b)) => ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2)).sqrt() >= MIN_MOVE_PX,
-            (Some(_), None) => true,
-            _ => false,
-        });
+        let moved = views
+            .iter()
+            .zip(&self.last)
+            .any(|(now, before)| match (now, before) {
+                (Some(a), Some(b)) => {
+                    ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2)).sqrt() >= MIN_MOVE_PX
+                }
+                (Some(_), None) => true,
+                _ => false,
+            });
         if !moved {
             return false;
         }
@@ -130,7 +146,9 @@ impl WandCalibrator {
 
     /// How many kept moments each camera saw the light in.
     pub fn seen_by(&self) -> Vec<usize> {
-        (0..self.cameras.len()).map(|c| self.samples.iter().filter(|s| s[c].is_some()).count()).collect()
+        (0..self.cameras.len())
+            .map(|c| self.samples.iter().filter(|s| s[c].is_some()).count())
+            .collect()
     }
 
     /// Solves. `scale` is `(camera a, camera b, metres between them)`: how big the space is.
@@ -140,14 +158,36 @@ impl WandCalibrator {
             return Err(WandError::TooFewCameras);
         }
         if self.samples.len() < MIN_SAMPLES {
-            return Err(WandError::TooFewSamples { have: self.samples.len(), need: MIN_SAMPLES });
+            return Err(WandError::TooFewSamples {
+                have: self.samples.len(),
+                need: MIN_SAMPLES,
+            });
         }
         let mut cameras: Vec<CameraModel> = self.cameras.iter().map(first_guess).collect();
         // The first guesses, kept apart from the cameras that are about to be placed.
-        let guess: Vec<(f64, f64, f64)> = cameras.iter().map(|m| (f64::from(m.width) * 0.5, f64::from(m.height) * 0.5, m.focal_px)).collect();
-        let normalised = |c: usize, p: [f64; 2]| -> [f64; 2] { [(p[0] - guess[c].0) / guess[c].2, (p[1] - guess[c].1) / guess[c].2] };
+        let guess: Vec<(f64, f64, f64)> = cameras
+            .iter()
+            .map(|m| {
+                (
+                    f64::from(m.width) * 0.5,
+                    f64::from(m.height) * 0.5,
+                    m.focal_px,
+                )
+            })
+            .collect();
+        let normalised = |c: usize, p: [f64; 2]| -> [f64; 2] {
+            [
+                (p[0] - guess[c].0) / guess[c].2,
+                (p[1] - guess[c].1) / guess[c].2,
+            ]
+        };
         // The pair that saw the light together most.
-        let shared = |a: usize, b: usize| self.samples.iter().filter(|s| s[a].is_some() && s[b].is_some()).count();
+        let shared = |a: usize, b: usize| {
+            self.samples
+                .iter()
+                .filter(|s| s[a].is_some() && s[b].is_some())
+                .count()
+        };
         let (mut best, mut pair) = (0, (0, 1));
         for a in 0..n {
             for b in a + 1..n {
@@ -162,12 +202,21 @@ impl WandCalibrator {
             return Err(WandError::NoPair);
         }
         let (ia, ib) = pair;
-        let both: Vec<usize> = (0..self.samples.len()).filter(|&i| self.samples[i][ia].is_some() && self.samples[i][ib].is_some()).collect();
-        let pa: Vec<[f64; 2]> = both.iter().map(|&i| normalised(ia, self.samples[i][ia].unwrap_or_default())).collect();
-        let pb: Vec<[f64; 2]> = both.iter().map(|&i| normalised(ib, self.samples[i][ib].unwrap_or_default())).collect();
+        let both: Vec<usize> = (0..self.samples.len())
+            .filter(|&i| self.samples[i][ia].is_some() && self.samples[i][ib].is_some())
+            .collect();
+        let pa: Vec<[f64; 2]> = both
+            .iter()
+            .map(|&i| normalised(ia, self.samples[i][ia].unwrap_or_default()))
+            .collect();
+        let pb: Vec<[f64; 2]> = both
+            .iter()
+            .map(|&i| normalised(ib, self.samples[i][ib].unwrap_or_default()))
+            .collect();
         let threshold = 4.0 / cameras[ia].focal_px;
         let mut rng = Rng::new(7);
-        let (e, inliers) = essential_ransac(&pa, &pb, threshold, 300, &mut rng).ok_or(WandError::NoPair)?;
+        let (e, inliers) =
+            essential_ransac(&pa, &pb, threshold, 300, &mut rng).ok_or(WandError::NoPair)?;
         let (pose, _) = recover_pose(&e, &pa, &pb, &inliers).ok_or(WandError::NoPair)?;
         cameras[ia].rotation = Matrix3::identity();
         cameras[ia].translation = Vector3::zeros();
@@ -182,7 +231,11 @@ impl WandCalibrator {
             let points = triangulate_samples(&self.samples, &cameras, &placed);
             let mut candidate: Option<(usize, usize)> = None;
             for c in (0..n).filter(|&c| !placed[c]) {
-                let k = points.iter().enumerate().filter(|(i, p)| p.is_some() && self.samples[*i][c].is_some()).count();
+                let k = points
+                    .iter()
+                    .enumerate()
+                    .filter(|(i, p)| p.is_some() && self.samples[*i][c].is_some())
+                    .count();
                 if k >= 12 && candidate.is_none_or(|(_, best)| k > best) {
                     candidate = Some((c, k));
                 }
@@ -193,18 +246,25 @@ impl WandCalibrator {
                 .enumerate()
                 .filter_map(|(i, p)| Some(((*p)?, normalised(c, self.samples[i][c]?))))
                 .collect();
-            let Some((r, t)) = resection(&correspondences, 40.0 / cameras[c].focal_px, &mut rng) else { break };
+            let Some((r, t)) = resection(&correspondences, 40.0 / cameras[c].focal_px, &mut rng)
+            else {
+                break;
+            };
             cameras[c].rotation = r;
             cameras[c].translation = t;
             placed[c] = true;
             adjust(&self.samples, &mut cameras, &placed, false);
         }
         if placed.iter().any(|p| !p) {
-            let missing = (0..n).filter(|&c| !placed[c]).map(|c| self.cameras[c].id.clone()).collect();
+            let missing = (0..n)
+                .filter(|&c| !placed[c])
+                .map(|c| self.cameras[c].id.clone())
+                .collect();
             return Err(WandError::Unplaced(missing));
         }
         // Adjust: every camera's pose, focal and distortion, with every point.
-        let mut points: Vec<Option<Vector3<f64>>> = triangulate_samples(&self.samples, &cameras, &placed);
+        let mut points: Vec<Option<Vector3<f64>>> =
+            triangulate_samples(&self.samples, &cameras, &placed);
         let mut index_of = vec![usize::MAX; self.samples.len()];
         let mut xs: Vec<Vector3<f64>> = Vec::new();
         for (i, p) in points.iter().enumerate() {
@@ -220,17 +280,40 @@ impl WandCalibrator {
             }
             for (c, p) in s.iter().enumerate() {
                 if let Some(p) = p {
-                    obs.push(Observation { camera: c, point: index_of[i], pixel: *p, weight: 1.0 });
+                    obs.push(Observation {
+                        camera: c,
+                        point: index_of[i],
+                        pixel: *p,
+                        weight: 1.0,
+                    });
                 }
             }
         }
-        let options = Options { fix_first_pose: true, focal: true, distortion: false, sigma_px: 1.5, max_iterations: 30 };
+        let options = Options {
+            fix_first_pose: true,
+            focal: true,
+            distortion: false,
+            sigma_px: 1.5,
+            max_iterations: 30,
+        };
         bundle_adjust(&mut cameras, &mut xs, &obs, &options);
         // With the focal lengths near right, the distortion can be found; then again with the outliers dropped.
-        let options = Options { distortion: true, ..options };
+        let options = Options {
+            distortion: true,
+            ..options
+        };
         let first = bundle_adjust(&mut cameras, &mut xs, &obs, &options);
-        let kept: Vec<Observation> = obs.iter().zip(&first.inliers).filter(|(_, ok)| **ok).map(|(o, _)| *o).collect();
-        let options = Options { sigma_px: 0.8, max_iterations: 40, ..options };
+        let kept: Vec<Observation> = obs
+            .iter()
+            .zip(&first.inliers)
+            .filter(|(_, ok)| **ok)
+            .map(|(o, _)| *o)
+            .collect();
+        let options = Options {
+            sigma_px: 0.8,
+            max_iterations: 40,
+            ..options
+        };
         let report = bundle_adjust(&mut cameras, &mut xs, &kept, &options);
         // The points again, from the refined cameras.
         for (i, slot) in points.iter_mut().enumerate() {
@@ -246,7 +329,9 @@ impl WandCalibrator {
         if sa >= n || sb >= n || sa == sb || metres <= 0.0 {
             return Err(WandError::BadScale);
         }
-        let apart = (Vector3::from_row_slice(&cameras[sa].position()) - Vector3::from_row_slice(&cameras[sb].position())).norm();
+        let apart = (Vector3::from_row_slice(&cameras[sa].position())
+            - Vector3::from_row_slice(&cameras[sb].position()))
+        .norm();
         if apart < 1e-6 {
             return Err(WandError::BadScale);
         }
@@ -265,14 +350,31 @@ impl WandCalibrator {
         }
         let lens = cameras.iter().map(|c| (c.focal_px, c.k1, c.k2)).collect();
         let parallax = median_parallax(&cameras, &xs);
-        let rig = CameraRig { per_camera_rms: report.per_camera_rms, cameras, rms_px: report.rms_px, samples: self.samples.len(), parallax_deg: parallax, notes };
-        Ok(WandResult { rig, points: xs.len(), coverage, lens })
+        let rig = CameraRig {
+            per_camera_rms: report.per_camera_rms,
+            cameras,
+            rms_px: report.rms_px,
+            samples: self.samples.len(),
+            parallax_deg: parallax,
+            notes,
+        };
+        Ok(WandResult {
+            rig,
+            points: xs.len(),
+            coverage,
+            lens,
+        })
     }
 }
 
 /// Refines the placed cameras' poses (the focal lengths stay at their guesses: from two or three views they cannot be told from depth) against the points
 /// they triangulate, so the next camera is placed from a structure that is right and not just plausible.
-fn adjust(samples: &[Vec<Option<[f64; 2]>>], cameras: &mut [CameraModel], placed: &[bool], distortion: bool) {
+fn adjust(
+    samples: &[Vec<Option<[f64; 2]>>],
+    cameras: &mut [CameraModel],
+    placed: &[bool],
+    distortion: bool,
+) {
     let points = triangulate_samples(samples, cameras, placed);
     let mut xs: Vec<Vector3<f64>> = Vec::new();
     let mut obs: Vec<Observation> = Vec::new();
@@ -280,7 +382,12 @@ fn adjust(samples: &[Vec<Option<[f64; 2]>>], cameras: &mut [CameraModel], placed
         let Some(p) = p else { continue };
         for (c, pixel) in samples[i].iter().enumerate() {
             if let (true, Some(pixel)) = (placed[c], pixel) {
-                obs.push(Observation { camera: c, point: xs.len(), pixel: *pixel, weight: 1.0 });
+                obs.push(Observation {
+                    camera: c,
+                    point: xs.len(),
+                    pixel: *pixel,
+                    weight: 1.0,
+                });
             }
         }
         xs.push(*p);
@@ -293,7 +400,13 @@ fn adjust(samples: &[Vec<Option<[f64; 2]>>], cameras: &mut [CameraModel], placed
         o.camera = index.iter().position(|&c| c == o.camera).unwrap_or(0);
     }
     let _ = first;
-    let options = Options { fix_first_pose: true, focal: false, distortion, sigma_px: 3.0, max_iterations: 25 };
+    let options = Options {
+        fix_first_pose: true,
+        focal: false,
+        distortion,
+        sigma_px: 3.0,
+        max_iterations: 25,
+    };
     bundle_adjust(&mut subset, &mut xs, &obs, &options);
     for (k, &c) in index.iter().enumerate() {
         cameras[c] = subset[k].clone();
@@ -315,7 +428,11 @@ fn first_guess(spec: &CameraSpec) -> CameraModel {
 }
 
 /// Each moment seen by two or more placed cameras, triangulated; `None` where it cannot be or fits badly.
-fn triangulate_samples(samples: &[Vec<Option<[f64; 2]>>], cameras: &[CameraModel], placed: &[bool]) -> Vec<Option<Vector3<f64>>> {
+fn triangulate_samples(
+    samples: &[Vec<Option<[f64; 2]>>],
+    cameras: &[CameraModel],
+    placed: &[bool],
+) -> Vec<Option<Vector3<f64>>> {
     samples
         .iter()
         .map(|s| {
@@ -326,20 +443,32 @@ fn triangulate_samples(samples: &[Vec<Option<[f64; 2]>>], cameras: &[CameraModel
                     let p = (*p)?;
                     placed[c].then(|| {
                         let m = &cameras[c];
-                        (c, [(p[0] - f64::from(m.width) * 0.5) / m.focal_px, (p[1] - f64::from(m.height) * 0.5) / m.focal_px])
+                        (
+                            c,
+                            [
+                                (p[0] - f64::from(m.width) * 0.5) / m.focal_px,
+                                (p[1] - f64::from(m.height) * 0.5) / m.focal_px,
+                            ],
+                        )
                     })
                 })
                 .collect();
             if views.len() < 2 {
                 return None;
             }
-            let input: Vec<_> = views.iter().map(|(c, p)| (&cameras[*c].rotation, &cameras[*c].translation, *p, 1.0)).collect();
+            let input: Vec<_> = views
+                .iter()
+                .map(|(c, p)| (&cameras[*c].rotation, &cameras[*c].translation, *p, 1.0))
+                .collect();
             let x = triangulate(&input)?;
             // In front of every camera and roughly consistent with every view (the focal lengths and the lens are only guessed so far).
             let ok = views.iter().all(|(c, p)| {
                 let m = &cameras[*c];
                 let q = m.rotation * x + m.translation;
-                q[2] > 1e-6 && ((q[0] / q[2] - p[0]).powi(2) + (q[1] / q[2] - p[1]).powi(2)).sqrt() * m.focal_px < 15.0
+                q[2] > 1e-6
+                    && ((q[0] / q[2] - p[0]).powi(2) + (q[1] / q[2] - p[1]).powi(2)).sqrt()
+                        * m.focal_px
+                        < 15.0
             });
             ok.then_some(x)
         })
@@ -348,7 +477,11 @@ fn triangulate_samples(samples: &[Vec<Option<[f64; 2]>>], cameras: &[CameraModel
 
 /// The camera pose `x_cam = R x + t` that sees `points` at their normalised pixels: a direct linear
 /// transform in RANSAC, then least squares over its inliers.
-fn resection(correspondences: &[(Vector3<f64>, [f64; 2])], threshold: f64, rng: &mut Rng) -> Option<(Matrix3<f64>, Vector3<f64>)> {
+fn resection(
+    correspondences: &[(Vector3<f64>, [f64; 2])],
+    threshold: f64,
+    rng: &mut Rng,
+) -> Option<(Matrix3<f64>, Vector3<f64>)> {
     let n = correspondences.len();
     if n < 8 {
         return None;
@@ -356,8 +489,17 @@ fn resection(correspondences: &[(Vector3<f64>, [f64; 2])], threshold: f64, rng: 
     let mut best: Option<(Matrix3<f64>, Vector3<f64>, usize)> = None;
     for _ in 0..300 {
         let picks: Vec<usize> = (0..8).map(|_| rng.below(n)).collect();
-        let Some((r, t)) = dlt(&picks.iter().map(|&i| correspondences[i]).collect::<Vec<_>>()) else { continue };
-        let count = correspondences.iter().filter(|(x, p)| reprojection(&r, &t, x, *p) < threshold).count();
+        let Some((r, t)) = dlt(&picks
+            .iter()
+            .map(|&i| correspondences[i])
+            .collect::<Vec<_>>())
+        else {
+            continue;
+        };
+        let count = correspondences
+            .iter()
+            .filter(|(x, p)| reprojection(&r, &t, x, *p) < threshold)
+            .count();
         if best.as_ref().is_none_or(|(_, _, c)| count > *c) {
             best = Some((r, t, count));
         }
@@ -366,7 +508,11 @@ fn resection(correspondences: &[(Vector3<f64>, [f64; 2])], threshold: f64, rng: 
     if count < 8 {
         return None;
     }
-    let inliers: Vec<(Vector3<f64>, [f64; 2])> = correspondences.iter().filter(|(x, p)| reprojection(&r, &t, x, *p) < threshold).copied().collect();
+    let inliers: Vec<(Vector3<f64>, [f64; 2])> = correspondences
+        .iter()
+        .filter(|(x, p)| reprojection(&r, &t, x, *p) < threshold)
+        .copied()
+        .collect();
     dlt(&inliers).or(Some((r, t)))
 }
 
@@ -395,9 +541,15 @@ fn dlt(points: &[(Vector3<f64>, [f64; 2])]) -> Option<(Matrix3<f64>, Vector3<f64
     }
     let svd = SVD::new(a, false, true);
     let v_t = svd.v_t?;
-    let (index, _) = svd.singular_values.iter().enumerate().min_by(|x, y| x.1.total_cmp(y.1))?;
+    let (index, _) = svd
+        .singular_values
+        .iter()
+        .enumerate()
+        .min_by(|x, y| x.1.total_cmp(y.1))?;
     let row = v_t.row(index.min(v_t.nrows() - 1));
-    let m = Matrix3::new(row[0], row[1], row[2], row[4], row[5], row[6], row[8], row[9], row[10]);
+    let m = Matrix3::new(
+        row[0], row[1], row[2], row[4], row[5], row[6], row[8], row[9], row[10],
+    );
     let t = Vector3::new(row[3], row[7], row[11]);
     let svd = SVD::new(m, true, true);
     let (u, v_t) = (svd.u?, svd.v_t?);
@@ -429,9 +581,16 @@ fn align_to_floor(cameras: &mut [CameraModel], points: &mut [Vector3<f64>]) -> V
         }
     }
     let svd = SVD::new(rows, false, true);
-    let rough: Vector3<f64> = cameras.iter().map(|c| -(c.rotation.transpose() * Vector3::new(0.0, 1.0, 0.0))).sum();
+    let rough: Vector3<f64> = cameras
+        .iter()
+        .map(|c| -(c.rotation.transpose() * Vector3::new(0.0, 1.0, 0.0)))
+        .sum();
     let level = svd.v_t.as_ref().and_then(|v| {
-        let (i, _) = svd.singular_values.iter().enumerate().min_by(|a, b| a.1.total_cmp(b.1))?;
+        let (i, _) = svd
+            .singular_values
+            .iter()
+            .enumerate()
+            .min_by(|a, b| a.1.total_cmp(b.1))?;
         let v = Vector3::new(v[(i, 0)], v[(i, 1)], v[(i, 2)]);
         Some(if v.dot(&rough) < 0.0 { -v } else { v })
     });
@@ -455,7 +614,11 @@ fn align_to_floor(cameras: &mut [CameraModel], points: &mut [Vector3<f64>]) -> V
     let mut heights: Vec<f64> = points.iter().map(|p| up.dot(p)).collect();
     heights.sort_by(f64::total_cmp);
     let floor = heights.get(heights.len() / 20).copied().unwrap_or(0.0);
-    let centre = if points.is_empty() { Vector3::zeros() } else { points.iter().sum::<Vector3<f64>>() / points.len() as f64 };
+    let centre = if points.is_empty() {
+        Vector3::zeros()
+    } else {
+        points.iter().sum::<Vector3<f64>>() / points.len() as f64
+    };
     let origin_old = centre - up * (up.dot(&centre) - floor);
     for c in cameras.iter_mut() {
         // x_cam = R x_old + t, x_old = to_world^T x_new + origin_old.
@@ -465,14 +628,20 @@ fn align_to_floor(cameras: &mut [CameraModel], points: &mut [Vector3<f64>]) -> V
     for p in points.iter_mut() {
         *p = to_world * (*p - origin_old);
     }
-    vec!["The floor is taken to be the lowest point the light reached: touch it to the floor first", "Up is taken from the cameras standing level (no roll)"]
+    vec![
+        "The floor is taken to be the lowest point the light reached: touch it to the floor first",
+        "Up is taken from the cameras standing level (no roll)",
+    ]
 }
 
 /// The median angle between two cameras' rays to the same point.
 fn median_parallax(cameras: &[CameraModel], points: &[Vector3<f64>]) -> f64 {
     let mut angles = Vec::new();
     for x in points.iter().step_by((points.len() / 50).max(1)) {
-        let rays: Vec<Vector3<f64>> = cameras.iter().map(|c| (x - Vector3::from_row_slice(&c.position())).normalize()).collect();
+        let rays: Vec<Vector3<f64>> = cameras
+            .iter()
+            .map(|c| (x - Vector3::from_row_slice(&c.position())).normalize())
+            .collect();
         for i in 0..rays.len() {
             for j in i + 1..rays.len() {
                 angles.push(rays[i].dot(&rays[j]).clamp(-1.0, 1.0).acos().to_degrees());
@@ -491,8 +660,14 @@ impl WandCalibrator {
                 let mut cells = [false; COVERAGE_COLUMNS * COVERAGE_ROWS];
                 for s in &self.samples {
                     if let Some(p) = s[c] {
-                        let col = ((p[0] / f64::from(self.cameras[c].width)) * COVERAGE_COLUMNS as f64).clamp(0.0, COVERAGE_COLUMNS as f64 - 1.0) as usize;
-                        let row = ((p[1] / f64::from(self.cameras[c].height)) * COVERAGE_ROWS as f64).clamp(0.0, COVERAGE_ROWS as f64 - 1.0) as usize;
+                        let col = ((p[0] / f64::from(self.cameras[c].width))
+                            * COVERAGE_COLUMNS as f64)
+                            .clamp(0.0, COVERAGE_COLUMNS as f64 - 1.0)
+                            as usize;
+                        let row = ((p[1] / f64::from(self.cameras[c].height))
+                            * COVERAGE_ROWS as f64)
+                            .clamp(0.0, COVERAGE_ROWS as f64 - 1.0)
+                            as usize;
                         cells[row * COVERAGE_COLUMNS + col] = true;
                     }
                 }

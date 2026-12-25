@@ -27,7 +27,11 @@ pub struct SensorChannel {
 impl SensorChannel {
     /// A channel called `name` read from `address`.
     pub fn new(name: &str, address: &str, kind: ChannelKind) -> Self {
-        Self { name: name.to_owned(), address: address.to_owned(), kind }
+        Self {
+            name: name.to_owned(),
+            address: address.to_owned(),
+            kind,
+        }
     }
 }
 
@@ -65,7 +69,12 @@ impl SensorDecoder {
             .iter()
             .filter_map(|c| Some((c.address.clone(), index.column(&c.name)?, c.kind.width())))
             .collect();
-        Self { channels: map, values: vec![f32::NAN; index.width()], sequence: 0, dirty: false }
+        Self {
+            channels: map,
+            values: vec![f32::NAN; index.width()],
+            sequence: 0,
+            dirty: false,
+        }
     }
 
     /// Applies a message; a message without enough floats is ignored.
@@ -91,7 +100,11 @@ impl SensorDecoder {
     pub fn snapshot(&mut self, time_s: f64) -> PoseFrame {
         self.sequence += 1;
         self.dirty = false;
-        PoseFrame { sequence: self.sequence, time_s, values: self.values.clone() }
+        PoseFrame {
+            sequence: self.sequence,
+            time_s,
+            values: self.values.clone(),
+        }
     }
 }
 
@@ -107,7 +120,13 @@ pub struct OscSensorSource {
 impl OscSensorSource {
     /// A sensor on `port` with `channels`.
     pub fn new(port: u16, label: &str, channels: Vec<SensorChannel>) -> Self {
-        Self { port, label: label.to_owned(), channels, shared: SourceShared::new(), handle: None }
+        Self {
+            port,
+            label: label.to_owned(),
+            channels,
+            shared: SourceShared::new(),
+            handle: None,
+        }
     }
 
     /// A common IMU: `/imu/quat` (x y z w), `/imu/accel` and `/imu/gyro` (x y z).
@@ -145,7 +164,9 @@ impl CaptureSource for OscSensorSource {
             reason: e.to_string(),
         };
         let socket = UdpSocket::bind(("0.0.0.0", self.port)).map_err(open)?;
-        socket.set_read_timeout(Some(Duration::from_millis(20))).map_err(open)?;
+        socket
+            .set_read_timeout(Some(Duration::from_millis(20)))
+            .map_err(open)?;
         let (shared, channels) = (Arc::clone(&self.shared), self.channels.clone());
         self.handle = Some(spawn_capture_loop("OSC sensor", &self.label, move |ctx| {
             let mut decoder = SensorDecoder::new(&channels);
@@ -154,7 +175,9 @@ impl CaptureSource for OscSensorSource {
             while !ctx.is_cancelled() {
                 ctx.heartbeat();
                 if let Ok(n) = socket.recv(&mut buffer) {
-                    parse_packet(&buffer[..n]).iter().for_each(|m| decoder.apply(m));
+                    parse_packet(&buffer[..n])
+                        .iter()
+                        .for_each(|m| decoder.apply(m));
                     if decoder.has_pending() {
                         sink.poses.push(decoder.snapshot(sink.clock.now_s()));
                         shared.frame_delivered();

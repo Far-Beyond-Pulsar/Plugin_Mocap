@@ -34,7 +34,10 @@ impl ColumnPlan {
                 (start, c.kind)
             })
             .collect();
-        Self { groups, columns: at }
+        Self {
+            groups,
+            columns: at,
+        }
     }
 
     /// Columns per frame.
@@ -49,11 +52,18 @@ impl ColumnPlan {
         let nearer = if f < 0.5 { a } else { b };
         for &(start, kind) in &self.groups {
             let width = kind.width();
-            let (Some(ga), Some(gb)) = (a.get(start..start + width), b.get(start..start + width)) else { continue };
+            let (Some(ga), Some(gb)) = (a.get(start..start + width), b.get(start..start + width))
+            else {
+                continue;
+            };
             let finite = |g: &[f32]| g.iter().all(|v| v.is_finite());
             if finite(ga) && finite(gb) {
                 if kind == ChannelKind::Rotation4 {
-                    out[start..start + 4].copy_from_slice(&nlerp([ga[0], ga[1], ga[2], ga[3]], [gb[0], gb[1], gb[2], gb[3]], f));
+                    out[start..start + 4].copy_from_slice(&nlerp(
+                        [ga[0], ga[1], ga[2], ga[3]],
+                        [gb[0], gb[1], gb[2], gb[3]],
+                        f,
+                    ));
                 } else {
                     for k in 0..width {
                         out[start + k] = ga[k] + (gb[k] - ga[k]) * f;
@@ -77,17 +87,28 @@ pub struct History {
 impl History {
     /// A history that keeps the last `keep_s` seconds.
     pub fn new(keep_s: f64) -> Self {
-        Self { frames: VecDeque::new(), keep_s }
+        Self {
+            frames: VecDeque::new(),
+            keep_s,
+        }
     }
 
     /// Adds a frame; one that is not newer than the last is dropped (a clock must not go back).
     pub fn push(&mut self, frame: Arc<PoseFrame>) {
-        if self.frames.back().is_some_and(|last| frame.time_s <= last.time_s) {
+        if self
+            .frames
+            .back()
+            .is_some_and(|last| frame.time_s <= last.time_s)
+        {
             return;
         }
         let newest = frame.time_s;
         self.frames.push_back(frame);
-        while self.frames.front().is_some_and(|f| newest - f.time_s > self.keep_s) {
+        while self
+            .frames
+            .front()
+            .is_some_and(|f| newest - f.time_s > self.keep_s)
+        {
             self.frames.pop_front();
         }
     }
@@ -134,7 +155,14 @@ impl History {
 
     /// How much the source moved at each of `steps` instants `1 / rate_hz` apart from `from`: the
     /// summed change of its columns since the instant before, `NaN` where it has no value.
-    pub fn motion(&self, from: f64, steps: usize, rate_hz: f64, plan: &ColumnPlan, max_gap: f64) -> Vec<f32> {
+    pub fn motion(
+        &self,
+        from: f64,
+        steps: usize,
+        rate_hz: f64,
+        plan: &ColumnPlan,
+        max_gap: f64,
+    ) -> Vec<f32> {
         let mut out = Vec::with_capacity(steps);
         let mut previous: Option<Vec<f32>> = None;
         for i in 0..steps {
@@ -177,12 +205,25 @@ pub struct SyncEstimate {
 
 /// Zero mean, unit variance, a little smoothing; gaps become the mean (zero).
 fn normalised(signal: &[f32]) -> Vec<f64> {
-    let finite: Vec<f64> = signal.iter().filter(|v| v.is_finite()).map(|v| f64::from(*v)).collect();
+    let finite: Vec<f64> = signal
+        .iter()
+        .filter(|v| v.is_finite())
+        .map(|v| f64::from(*v))
+        .collect();
     if finite.is_empty() {
         return vec![0.0; signal.len()];
     }
     let mean = finite.iter().sum::<f64>() / finite.len() as f64;
-    let filled: Vec<f64> = signal.iter().map(|v| if v.is_finite() { f64::from(*v) - mean } else { 0.0 }).collect();
+    let filled: Vec<f64> = signal
+        .iter()
+        .map(|v| {
+            if v.is_finite() {
+                f64::from(*v) - mean
+            } else {
+                0.0
+            }
+        })
+        .collect();
     let smooth: Vec<f64> = (0..filled.len())
         .map(|i| {
             let (lo, hi) = (i.saturating_sub(1), (i + 1).min(filled.len() - 1));
@@ -197,7 +238,12 @@ fn normalised(signal: &[f32]) -> Vec<f64> {
 /// How late `other` is against `reference`, from two motion signals sampled at `rate_hz` over the same
 /// window: the lag (within `max_lag_s` either way) at which they correlate best. `None` when the
 /// signals are too short or too flat to say.
-pub fn estimate_offset(reference: &[f32], other: &[f32], rate_hz: f64, max_lag_s: f64) -> Option<SyncEstimate> {
+pub fn estimate_offset(
+    reference: &[f32],
+    other: &[f32],
+    rate_hz: f64,
+    max_lag_s: f64,
+) -> Option<SyncEstimate> {
     let n = reference.len().min(other.len());
     let max_lag = (max_lag_s * rate_hz).round() as i64;
     if n < (4 * max_lag.max(1)) as usize || n < 20 {
@@ -226,7 +272,12 @@ pub fn estimate_offset(reference: &[f32], other: &[f32], rate_hz: f64, max_lag_s
     let (best, &peak) = corr.iter().enumerate().max_by(|a, b| a.1.total_cmp(b.1))?;
     // The best match outside the peak's own lobe (a smooth movement correlates over a neighbourhood).
     let lobe = (0.15 * rate_hz).ceil() as usize;
-    let second = corr.iter().enumerate().filter(|(i, _)| i.abs_diff(best) > lobe).map(|(_, c)| *c).fold(0.0f64, f64::max);
+    let second = corr
+        .iter()
+        .enumerate()
+        .filter(|(i, _)| i.abs_diff(best) > lobe)
+        .map(|(_, c)| *c)
+        .fold(0.0f64, f64::max);
     // Parabolic refinement between samples.
     let mut lag = lags[best] as f64;
     if best > 0 && best + 1 < corr.len() {
@@ -236,5 +287,9 @@ pub fn estimate_offset(reference: &[f32], other: &[f32], rate_hz: f64, max_lag_s
             lag += (0.5 * (a - c) / denom).clamp(-0.5, 0.5);
         }
     }
-    Some(SyncEstimate { offset_s: lag / rate_hz, margin: peak - second, correlation: peak })
+    Some(SyncEstimate {
+        offset_s: lag / rate_hz,
+        margin: peak - second,
+        correlation: peak,
+    })
 }

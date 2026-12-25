@@ -42,7 +42,12 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
 "#;
 
 /// Background behind the letterbox bars.
-const BACKGROUND: wgpu::Color = wgpu::Color { r: 0.04, g: 0.045, b: 0.05, a: 1.0 };
+const BACKGROUND: wgpu::Color = wgpu::Color {
+    r: 0.04,
+    g: 0.045,
+    b: 0.05,
+    a: 1.0,
+};
 
 /// The NDC rectangle `(left, top, right, bottom)` that fits an image of
 /// `image` pixels inside a target of `target` pixels, centred, keeping its
@@ -70,7 +75,12 @@ pub fn tile_rect(image: (u32, u32), target: (u32, u32), index: usize, count: usi
     let (dw, dh) = (image.0 as f32 * scale, image.1 as f32 * scale);
     let x0 = (index % cols) as f32 * cell_w + (cell_w - dw) * 0.5;
     let y0 = (index / cols) as f32 * cell_h + (cell_h - dh) * 0.5;
-    [x0 / w * 2.0 - 1.0, 1.0 - y0 / h * 2.0, (x0 + dw) / w * 2.0 - 1.0, 1.0 - (y0 + dh) / h * 2.0]
+    [
+        x0 / w * 2.0 - 1.0,
+        1.0 - y0 / h * 2.0,
+        (x0 + dw) / w * 2.0 - 1.0,
+        1.0 - (y0 + dh) / h * 2.0,
+    ]
 }
 
 struct VideoTexture {
@@ -158,7 +168,12 @@ impl FrameBlit {
             min_filter: wgpu::FilterMode::Linear,
             ..Default::default()
         });
-        Self { pipeline, layout, sampler, feeds: HashMap::new() }
+        Self {
+            pipeline,
+            layout,
+            sampler,
+            feeds: HashMap::new(),
+        }
     }
 
     /// Size of feed `key`'s uploaded frame, `None` before its first.
@@ -167,7 +182,13 @@ impl FrameBlit {
     }
 
     /// Uploads `frame` as feed `key`, recreating its texture when the size or layout changed.
-    pub fn upload(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, key: &str, frame: &VideoFrame) {
+    pub fn upload(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        key: &str,
+        frame: &VideoFrame,
+    ) {
         if !frame.is_well_formed() || frame.width == 0 || frame.height == 0 {
             return;
         }
@@ -175,15 +196,16 @@ impl FrameBlit {
             PixelFormat::Rgba8 => wgpu::TextureFormat::Rgba8Unorm,
             PixelFormat::Bgra8 => wgpu::TextureFormat::Bgra8Unorm,
         };
-        let stale = self
-            .feeds
-            .get(key)
-            .is_none_or(|v| v.width != frame.width || v.height != frame.height || v.format != format);
+        let stale = self.feeds.get(key).is_none_or(|v| {
+            v.width != frame.width || v.height != frame.height || v.format != format
+        });
         if stale {
             let texture = self.create_texture(device, frame.width, frame.height, format);
             self.feeds.insert(key.to_owned(), texture);
         }
-        let Some(video) = self.feeds.get(key) else { return };
+        let Some(video) = self.feeds.get(key) else {
+            return;
+        };
         queue.write_texture(
             wgpu::TexelCopyTextureInfo {
                 texture: &video.texture,
@@ -197,7 +219,11 @@ impl FrameBlit {
                 bytes_per_row: Some(frame.width * 4),
                 rows_per_image: Some(frame.height),
             },
-            wgpu::Extent3d { width: frame.width, height: frame.height, depth_or_array_layers: 1 },
+            wgpu::Extent3d {
+                width: frame.width,
+                height: frame.height,
+                depth_or_array_layers: 1,
+            },
         );
     }
 
@@ -215,7 +241,11 @@ impl FrameBlit {
     ) -> VideoTexture {
         let texture = device.create_texture(&wgpu::TextureDescriptor {
             label: Some("mocap video"),
-            size: wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
+            size: wgpu::Extent3d {
+                width,
+                height,
+                depth_or_array_layers: 1,
+            },
             mip_level_count: 1,
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
@@ -235,12 +265,28 @@ impl FrameBlit {
             label: Some("mocap video bind group"),
             layout: &self.layout,
             entries: &[
-                wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(&view) },
-                wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::Sampler(&self.sampler) },
-                wgpu::BindGroupEntry { binding: 2, resource: params.as_entire_binding() },
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::TextureView(&view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::Sampler(&self.sampler),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: params.as_entire_binding(),
+                },
             ],
         });
-        VideoTexture { texture, bind_group, params, width, height, format }
+        VideoTexture {
+            texture,
+            bind_group,
+            params,
+            width,
+            height,
+            format,
+        }
     }
 
     /// Draws the feeds named in `order`, tiled in a grid and letterboxed (and
@@ -257,9 +303,20 @@ impl FrameBlit {
         mirror: bool,
     ) -> Option<wgpu::SubmissionIndex> {
         for (index, key) in order.iter().enumerate() {
-            let Some(video) = self.feeds.get(key) else { continue };
+            let Some(video) = self.feeds.get(key) else {
+                continue;
+            };
             let rect = tile_rect((video.width, video.height), size, index, order.len());
-            let params: [f32; 8] = [rect[0], rect[1], rect[2], rect[3], f32::from(u8::from(mirror)), 0.0, 0.0, 0.0];
+            let params: [f32; 8] = [
+                rect[0],
+                rect[1],
+                rect[2],
+                rect[3],
+                f32::from(u8::from(mirror)),
+                0.0,
+                0.0,
+                0.0,
+            ];
             queue.write_buffer(&video.params, 0, bytemuck::cast_slice(&params));
         }
         let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
@@ -272,7 +329,10 @@ impl FrameBlit {
                     view: target,
                     depth_slice: None,
                     resolve_target: None,
-                    ops: wgpu::Operations { load: wgpu::LoadOp::Clear(BACKGROUND), store: wgpu::StoreOp::Store },
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(BACKGROUND),
+                        store: wgpu::StoreOp::Store,
+                    },
                 })],
                 depth_stencil_attachment: None,
                 timestamp_writes: None,
@@ -341,7 +401,9 @@ mod tests {
     #[test]
     fn tiles_do_not_overlap_and_stay_in_the_target() {
         let target = (1600, 900);
-        let rects: Vec<[f32; 4]> = (0..4).map(|i| tile_rect((1280, 720), target, i, 4)).collect();
+        let rects: Vec<[f32; 4]> = (0..4)
+            .map(|i| tile_rect((1280, 720), target, i, 4))
+            .collect();
         for r in &rects {
             assert!(r[0] >= -1.0 && r[2] <= 1.0 && r[3] >= -1.0 && r[1] <= 1.0);
         }

@@ -40,7 +40,9 @@ pub fn curve_polylines(column: &[f32], spec: &CurveSpec) -> Vec<Vec<[f32; 2]>> {
 
 fn per_frame(column: &[f32], spec: &CurveSpec) -> Vec<Vec<[f32; 2]>> {
     let first = (spec.first_frame.floor().max(0.0) as usize).min(column.len());
-    let last = ((spec.first_frame + f64::from(spec.width) * spec.frames_per_px).ceil() as usize + 1).min(column.len());
+    let last = ((spec.first_frame + f64::from(spec.width) * spec.frames_per_px).ceil() as usize
+        + 1)
+    .min(column.len());
     let mut lines = Vec::new();
     let mut current: Vec<[f32; 2]> = Vec::new();
     for (frame, value) in column.iter().enumerate().take(last).skip(first) {
@@ -61,13 +63,19 @@ fn envelope(column: &[f32], spec: &CurveSpec) -> Vec<Vec<[f32; 2]>> {
     let mut lines = Vec::new();
     let mut current: Vec<[f32; 2]> = Vec::new();
     for px in 0..spec.width.ceil() as usize {
-        let from = (spec.first_frame + px as f64 * spec.frames_per_px).floor().max(0.0) as usize;
-        let to = ((spec.first_frame + (px + 1) as f64 * spec.frames_per_px).ceil() as usize).min(column.len());
+        let from = (spec.first_frame + px as f64 * spec.frames_per_px)
+            .floor()
+            .max(0.0) as usize;
+        let to = ((spec.first_frame + (px + 1) as f64 * spec.frames_per_px).ceil() as usize)
+            .min(column.len());
         if from >= column.len() {
             break;
         }
         let (mut lo, mut hi) = (f32::INFINITY, f32::NEG_INFINITY);
-        for value in column[from..to.max(from + 1).min(column.len())].iter().filter(|v| v.is_finite()) {
+        for value in column[from..to.max(from + 1).min(column.len())]
+            .iter()
+            .filter(|v| v.is_finite())
+        {
             lo = lo.min(*value);
             hi = hi.max(*value);
         }
@@ -94,7 +102,11 @@ pub fn value_range(columns: &[&[f32]], fixed: Option<(f32, f32)>) -> (f32, f32) 
         return range;
     }
     let (mut lo, mut hi) = (f32::INFINITY, f32::NEG_INFINITY);
-    for value in columns.iter().flat_map(|c| c.iter()).filter(|v| v.is_finite()) {
+    for value in columns
+        .iter()
+        .flat_map(|c| c.iter())
+        .filter(|v| v.is_finite())
+    {
         lo = lo.min(*value);
         hi = hi.max(*value);
     }
@@ -107,9 +119,15 @@ pub fn value_range(columns: &[&[f32]], fixed: Option<(f32, f32)>) -> (f32, f32) 
 
 /// A tick spacing in frames that keeps labels at least `min_px` apart.
 pub fn tick_step(frames_per_px: f64, min_px: f64) -> u64 {
-    const STEPS: [u64; 14] = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 1800, 3600, 7200, 18000];
+    const STEPS: [u64; 14] = [
+        1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 1800, 3600, 7200, 18000,
+    ];
     let wanted = frames_per_px * min_px;
-    STEPS.iter().copied().find(|s| *s as f64 >= wanted).unwrap_or(36_000)
+    STEPS
+        .iter()
+        .copied()
+        .find(|s| *s as f64 >= wanted)
+        .unwrap_or(36_000)
 }
 
 #[cfg(test)]
@@ -117,7 +135,14 @@ mod tests {
     use super::*;
 
     fn spec(first: f64, fpp: f64, width: f32) -> CurveSpec {
-        CurveSpec { first_frame: first, frames_per_px: fpp, width, height: 100.0, lo: 0.0, hi: 1.0 }
+        CurveSpec {
+            first_frame: first,
+            frames_per_px: fpp,
+            width,
+            height: 100.0,
+            lo: 0.0,
+            hi: 1.0,
+        }
     }
 
     #[test]
@@ -138,7 +163,11 @@ mod tests {
         let lines = curve_polylines(&column, &spec(0.0, 1000.0, 1000.0));
         let points: usize = lines.iter().map(Vec::len).sum();
         assert!(points <= 2000, "{points} points");
-        let top = lines.iter().flatten().map(|p| p[1]).fold(f32::INFINITY, f32::min);
+        let top = lines
+            .iter()
+            .flatten()
+            .map(|p| p[1])
+            .fold(f32::INFINITY, f32::min);
         assert!(top < 1.0, "the one-sample spike reaches the top: {top}");
     }
 

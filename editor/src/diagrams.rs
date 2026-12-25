@@ -3,8 +3,8 @@
 //! PNGs embedded in the plugin (`assets/*.png`), made by `tools/render_setups.py` (Blender), and
 //! decoded once, in a task.
 
-use rust_i18n::t;
 use gpui::RenderImage;
+use rust_i18n::t;
 use std::sync::{Arc, OnceLock};
 
 /// An illustration of a camera setup.
@@ -21,7 +21,14 @@ pub enum Diagram {
 }
 
 impl Diagram {
-    const ALL: [Diagram; 6] = [Diagram::Ring, Diagram::Arc, Diagram::Line, Diagram::Body, Diagram::Space, Diagram::Wand];
+    const ALL: [Diagram; 6] = [
+        Diagram::Ring,
+        Diagram::Arc,
+        Diagram::Line,
+        Diagram::Body,
+        Diagram::Space,
+        Diagram::Wand,
+    ];
 
     fn png(self) -> &'static [u8] {
         match self {
@@ -69,7 +76,9 @@ static CACHE: OnceLock<Vec<Option<Arc<RenderImage>>>> = OnceLock::new();
 /// frame to `RenderImage` as is, and so does this.
 fn decode(bytes: &[u8]) -> Option<Arc<RenderImage>> {
     let rgba = image::load_from_memory(bytes).ok()?.into_rgba8();
-    Some(Arc::new(RenderImage::new(smallvec::smallvec![image::Frame::new(rgba)])))
+    Some(Arc::new(RenderImage::new(smallvec::smallvec![
+        image::Frame::new(rgba)
+    ])))
 }
 
 #[cfg(test)]
@@ -80,7 +89,11 @@ mod tests {
     fn every_embedded_illustration_decodes() {
         for diagram in Diagram::ALL {
             let decoded = image::load_from_memory(diagram.png()).expect("a PNG");
-            assert_eq!((decoded.width(), decoded.height()), (1280, 800), "{diagram:?}");
+            assert_eq!(
+                (decoded.width(), decoded.height()),
+                (1280, 800),
+                "{diagram:?}"
+            );
             assert!(decode(diagram.png()).is_some(), "{diagram:?}");
         }
     }

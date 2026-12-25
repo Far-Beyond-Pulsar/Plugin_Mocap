@@ -6,7 +6,8 @@ use crate::estimator::PoseEstimator;
 use crate::frame::VideoFrame;
 use mocap_format::RigProfile;
 
-const UNAVAILABLE: &str = "Body tracking is not available on this platform: ONNX Runtime has no build for it.";
+const UNAVAILABLE: &str =
+    "Body tracking is not available on this platform: ONNX Runtime has no build for it.";
 
 /// A loaded keypoint model. This platform cannot load one.
 pub enum OnnxPoseEstimator {}

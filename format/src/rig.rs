@@ -101,7 +101,10 @@ impl RigProfile {
             }
         }
         for channel in &self.channels {
-            if channel.joint.is_some_and(|j| usize::from(j) >= self.joints.len()) {
+            if channel
+                .joint
+                .is_some_and(|j| usize::from(j) >= self.joints.len())
+            {
                 return Err(FormatError::InvalidRig(format!(
                     "channel {} names a joint that does not exist",
                     channel.name
@@ -111,7 +114,10 @@ impl RigProfile {
         let mut names: Vec<&str> = self.channels.iter().map(|c| c.name.as_str()).collect();
         names.sort_unstable();
         match names.windows(2).find(|w| w[0] == w[1]) {
-            Some(w) => Err(FormatError::InvalidRig(format!("channel {} appears twice", w[0]))),
+            Some(w) => Err(FormatError::InvalidRig(format!(
+                "channel {} appears twice",
+                w[0]
+            ))),
             None => Ok(()),
         }
     }
@@ -121,7 +127,10 @@ impl RigProfile {
     pub fn humanoid(name: &str, joints: &[(&str, Option<u16>)], blendshapes: &[&str]) -> Self {
         let joint_list: Vec<Joint> = joints
             .iter()
-            .map(|(n, p)| Joint { name: (*n).to_owned(), parent: *p })
+            .map(|(n, p)| Joint {
+                name: (*n).to_owned(),
+                parent: *p,
+            })
             .collect();
         let mut channels = Vec::new();
         if let Some(root) = joint_list.first() {
@@ -148,6 +157,10 @@ impl RigProfile {
                 quantisation: Quantisation::Q16,
             });
         }
-        Self { name: name.to_owned(), joints: joint_list, channels }
+        Self {
+            name: name.to_owned(),
+            joints: joint_list,
+            channels,
+        }
     }
 }

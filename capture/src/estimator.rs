@@ -6,12 +6,12 @@
 //! capture time (so it lines up with every other source), and delivers poses
 //! like any other source: they merge, record and display with the rest.
 
+use crate::bus::VideoMailbox;
 use crate::error::CaptureError;
 use crate::frame::{PoseFrame, VideoFrame};
-use crate::bus::VideoMailbox;
 use crate::source::{
-    spawn_capture_loop, CaptureSource, SourceDescriptor, SourceKind, SourceShared, SourceSink, SourceState,
-    SourceStatus,
+    spawn_capture_loop, CaptureSource, SourceDescriptor, SourceKind, SourceShared, SourceSink,
+    SourceState, SourceStatus,
 };
 use editor_task_queue::ServiceHandle;
 use mocap_format::RigProfile;
@@ -86,38 +86,48 @@ impl CaptureSource for EstimatorSource {
         let factory = Arc::clone(&self.factory);
         self.shared.set_state(SourceState::Starting);
         let (camera, shared) = (Arc::clone(&self.camera), Arc::clone(&self.shared));
-        self.handle = Some(spawn_capture_loop("Body tracker", &self.label, move |ctx| {
-            // Loading is one long call that cannot beat: say so, so it is not reported as a stall.
-            ctx.set_phase("Loading the pose model (optimising it can take a while in a debug build)");
-            ctx.set_idle(true);
-            let loaded = factory();
-            ctx.set_idle(false);
-            let mut estimator = match loaded {
-                Ok(estimator) => estimator,
-                Err(reason) => {
-                    tracing::warn!("pose model did not load: {reason}");
-                    shared.set_state(SourceState::Failed(reason));
-                    return;
-                }
-            };
-            ctx.set_phase("Tracking");
-            shared.set_state(SourceState::Live);
-            let (mut seen, mut sequence) = (0u64, 0u64);
-            while !ctx.is_cancelled() {
-                ctx.heartbeat();
-                let Some((count, frame)) = camera.latest_if_newer(seen) else {
-                    std::thread::sleep(Duration::from_millis(2));
-                    continue;
+        self.handle = Some(spawn_capture_loop(
+            "Body tracker",
+            &self.label,
+            move |ctx| {
+                // Loading is one long call that cannot beat: say so, so it is not reported as a stall.
+                ctx.set_phase(
+                    "Loading the pose model (optimising it can take a while in a debug build)",
+                );
+                ctx.set_idle(true);
+                let loaded = factory();
+                ctx.set_idle(false);
+                let mut estimator = match loaded {
+                    Ok(estimator) => estimator,
+                    Err(reason) => {
+                        tracing::warn!("pose model did not load: {reason}");
+                        shared.set_state(SourceState::Failed(reason));
+                        return;
+                    }
                 };
-                seen = count;
-                if let Some(values) = estimator.estimate(&frame) {
-                    sequence += 1;
-                    sink.poses.push(PoseFrame { sequence, time_s: frame.time_s, values });
-                    shared.frame_delivered();
+                ctx.set_phase("Tracking");
+                shared.set_state(SourceState::Live);
+                let (mut seen, mut sequence) = (0u64, 0u64);
+                while !ctx.is_cancelled() {
+                    ctx.heartbeat();
+                    let Some((count, frame)) = camera.latest_if_newer(seen) else {
+                        std::thread::sleep(Duration::from_millis(2));
+                        continue;
+                    };
+                    seen = count;
+                    if let Some(values) = estimator.estimate(&frame) {
+                        sequence += 1;
+                        sink.poses.push(PoseFrame {
+                            sequence,
+                            time_s: frame.time_s,
+                            values,
+                        });
+                        shared.frame_delivered();
+                    }
                 }
-            }
-            shared.set_state(SourceState::Idle);
-        })?);
+                shared.set_state(SourceState::Idle);
+            },
+        )?);
         Ok(())
     }
 

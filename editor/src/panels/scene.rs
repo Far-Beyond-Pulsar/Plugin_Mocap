@@ -3,7 +3,6 @@
 //! 3D view, built by `mocap_capture::build_scene` from all running sources (or
 //! from the take at the playhead).
 
-use rust_i18n::t;
 use super::scene_mesh::SceneMesh;
 use crate::character_view::View;
 use crate::model::SessionModel;
@@ -11,10 +10,11 @@ use crate::paint::{pt, stroke_polyline};
 use gpui::prelude::*;
 use gpui::*;
 use mocap_capture::{FigureSource, Scene};
+use rust_i18n::t;
 use ui::button::{Button, ButtonVariants as _};
 use ui::dock::{Panel, PanelEvent};
-use ui::Sizable as _;
 use ui::PixelsExt as _;
+use ui::Sizable as _;
 use ui::{h_flex, v_flex, ActiveTheme};
 
 /// Metres of stage the view fits at zoom 1.
@@ -40,16 +40,32 @@ pub struct ScenePanel {
 impl ScenePanel {
     /// Asks for a humanoid glTF (.glb) and shows it in place of the bundled character.
     fn choose_character(&mut self, cx: &mut Context<Self>) {
-        let picked = cx.prompt_for_paths(PathPromptOptions { files: true, directories: false, multiple: false, prompt: Some(t!("Mocap.Dialog.ChooseCharacter").to_string().into()) });
+        let picked = cx.prompt_for_paths(PathPromptOptions {
+            files: true,
+            directories: false,
+            multiple: false,
+            prompt: Some(t!("Mocap.Dialog.ChooseCharacter").to_string().into()),
+        });
         cx.spawn(async move |this, cx| {
-            let Ok(Ok(Some(paths))) = picked.await else { return };
-            let Some(path) = paths.into_iter().next() else { return };
-            let loaded = engine_fs::virtual_fs::read_file(&path).map_err(|e| t!("Mocap.Error.CouldNotRead", path = path.display(), error = e).to_string()).and_then(|bytes| mocap_capture::Character::from_glb(&bytes).map_err(|e| e.to_string()));
+            let Ok(Ok(Some(paths))) = picked.await else {
+                return;
+            };
+            let Some(path) = paths.into_iter().next() else {
+                return;
+            };
+            let loaded = engine_fs::virtual_fs::read_file(&path)
+                .map_err(|e| {
+                    t!("Mocap.Error.CouldNotRead", path = path.display(), error = e).to_string()
+                })
+                .and_then(|bytes| {
+                    mocap_capture::Character::from_glb(&bytes).map_err(|e| e.to_string())
+                });
             let _ = this.update(cx, |this, cx| {
                 match loaded {
                     Ok(character) => {
                         let character = std::sync::Arc::new(character);
-                        this.model.update(cx, |model, _| model.choose_character(character));
+                        this.model
+                            .update(cx, |model, _| model.choose_character(character));
                         this.note = None;
                     }
                     Err(error) => this.note = Some(error),
@@ -64,7 +80,17 @@ impl ScenePanel {
 impl ScenePanel {
     pub fn new(model: Entity<SessionModel>, cx: &mut Context<Self>) -> Self {
         cx.observe(&model, |_, _, cx| cx.notify()).detach();
-        Self { model, focus_handle: cx.focus_handle(), yaw: 0.45, pitch: 0.2, zoom: 1.0, drag: None, mesh: SceneMesh::default(), show_mesh: true, note: None }
+        Self {
+            model,
+            focus_handle: cx.focus_handle(),
+            yaw: 0.45,
+            pitch: 0.2,
+            zoom: 1.0,
+            drag: None,
+            mesh: SceneMesh::default(),
+            show_mesh: true,
+            note: None,
+        }
     }
 }
 
@@ -107,7 +133,11 @@ fn paint_scene(bounds: Bounds<Pixels>, drawn: &Drawn, palette: &Palette, window:
         bounds.origin.y.as_f32() + bounds.size.height.as_f32() * 0.5,
     );
     let project = |p: [f32; 3]| {
-        let o = orbit([p[0] - PIVOT[0], p[1] - PIVOT[1], p[2] - PIVOT[2]], drawn.yaw, drawn.pitch);
+        let o = orbit(
+            [p[0] - PIVOT[0], p[1] - PIVOT[1], p[2] - PIVOT[2]],
+            drawn.yaw,
+            drawn.pitch,
+        );
         pt(cx + o[0] * scale, cy - o[1] * scale)
     };
     let line = |window: &mut Window, a: [f32; 3], b: [f32; 3], width: f32, color: Hsla| {
@@ -118,7 +148,13 @@ fn paint_scene(bounds: Bounds<Pixels>, drawn: &Drawn, palette: &Palette, window:
     for i in -6..=6 {
         let t = i as f32 * 0.5;
         line(window, [t, 0.0, -3.5], [t, 0.0, 3.5], 1.0, palette.floor);
-        line(window, [-3.0, 0.0, t * 7.0 / 6.0], [3.0, 0.0, t * 7.0 / 6.0], 1.0, palette.floor);
+        line(
+            window,
+            [-3.0, 0.0, t * 7.0 / 6.0],
+            [3.0, 0.0, t * 7.0 / 6.0],
+            1.0,
+            palette.floor,
+        );
     }
     if let (Some(subject), false) = (&drawn.scene.subject, drawn.hide_figure) {
         let figure = &subject.figure;
@@ -144,13 +180,27 @@ fn paint_scene(bounds: Bounds<Pixels>, drawn: &Drawn, palette: &Palette, window:
         }
         for (index, joint) in figure.joints.iter().enumerate().filter(|(_, j)| finite(j)) {
             let at = project(*joint);
-            let half = if figure.from_keypoints.contains(&index) { 4.0 } else { 2.5 };
-            window.paint_quad(fill(Bounds::new(point(at.x - px(half), at.y - px(half)), size(px(half * 2.0), px(half * 2.0))), tint(index).opacity(opacity)));
+            let half = if figure.from_keypoints.contains(&index) {
+                4.0
+            } else {
+                2.5
+            };
+            window.paint_quad(fill(
+                Bounds::new(
+                    point(at.x - px(half), at.y - px(half)),
+                    size(px(half * 2.0), px(half * 2.0)),
+                ),
+                tint(index).opacity(opacity),
+            ));
         }
     }
     for gizmo in &drawn.scene.axes {
         for (axis, color) in gizmo.axes.iter().zip(palette.axes) {
-            let tip = [gizmo.origin[0] + axis[0], gizmo.origin[1] + axis[1], gizmo.origin[2] + axis[2]];
+            let tip = [
+                gizmo.origin[0] + axis[0],
+                gizmo.origin[1] + axis[1],
+                gizmo.origin[2] + axis[2],
+            ];
             line(window, gizmo.origin, tip, 3.0, color);
         }
     }
@@ -162,10 +212,29 @@ fn paint_scene(bounds: Bounds<Pixels>, drawn: &Drawn, palette: &Palette, window:
         let right = [f[2], 0.0, -f[0]];
         let rl = (right[0] * right[0] + right[2] * right[2]).sqrt().max(1e-6);
         let right = [right[0] / rl, 0.0, right[2] / rl];
-        let up = [right[1] * f[2] - right[2] * f[1], right[2] * f[0] - right[0] * f[2], right[0] * f[1] - right[1] * f[0]];
-        let at = |r: f32, u: f32| [p[0] + f[0] * 0.5 + right[0] * r + up[0] * u, p[1] + f[1] * 0.5 + right[1] * r + up[1] * u, p[2] + f[2] * 0.5 + right[2] * r + up[2] * u];
-        let corners = [at(-0.3, 0.18), at(0.3, 0.18), at(0.3, -0.18), at(-0.3, -0.18)];
-        let color = if camera.calibrated { palette.filled } else { palette.camera };
+        let up = [
+            right[1] * f[2] - right[2] * f[1],
+            right[2] * f[0] - right[0] * f[2],
+            right[0] * f[1] - right[1] * f[0],
+        ];
+        let at = |r: f32, u: f32| {
+            [
+                p[0] + f[0] * 0.5 + right[0] * r + up[0] * u,
+                p[1] + f[1] * 0.5 + right[1] * r + up[1] * u,
+                p[2] + f[2] * 0.5 + right[2] * r + up[2] * u,
+            ]
+        };
+        let corners = [
+            at(-0.3, 0.18),
+            at(0.3, 0.18),
+            at(0.3, -0.18),
+            at(-0.3, -0.18),
+        ];
+        let color = if camera.calibrated {
+            palette.filled
+        } else {
+            palette.camera
+        };
         for (i, corner) in corners.iter().enumerate() {
             line(window, p, *corner, 1.5, color);
             line(window, *corner, corners[(i + 1) % 4], 1.5, color);
@@ -187,11 +256,17 @@ impl Panel for ScenePanel {
     }
 
     fn title(&self, _window: &Window, _cx: &App) -> AnyElement {
-        div().text_sm().child(t!("Mocap.Panel.Scene").to_string()).into_any_element()
+        div()
+            .text_sm()
+            .child(t!("Mocap.Panel.Scene").to_string())
+            .into_any_element()
     }
 
     fn dump(&self, _cx: &App) -> ui::dock::PanelState {
-        ui::dock::PanelState { panel_name: self.panel_name().to_string(), ..Default::default() }
+        ui::dock::PanelState {
+            panel_name: self.panel_name().to_string(),
+            ..Default::default()
+        }
     }
 
     fn inner_padding(&self, _cx: &App) -> bool {
@@ -207,7 +282,14 @@ impl ScenePanel {
                 .gap_1()
                 .items_center()
                 .child(div().size(px(8.)).flex_shrink_0().bg(color))
-                .child(div().flex_1().min_w_0().text_xs().text_color(theme.foreground).child(text))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .text_xs()
+                        .text_color(theme.foreground)
+                        .child(text),
+                )
                 .into_any_element()
         };
         let mut rows = Vec::new();
@@ -218,14 +300,44 @@ impl ScenePanel {
                 FigureSource::Triangulated => t!("Mocap.Scene.Triangulated").to_string(),
             };
             rows.push(row(palette.centre, format!("{}: {kind}", subject.label)));
-            rows.extend(subject.contributions.iter().map(|c| row(palette.left, format!("  {} <- {}", c.what, c.source))));
+            rows.extend(
+                subject
+                    .contributions
+                    .iter()
+                    .map(|c| row(palette.left, format!("  {} <- {}", c.what, c.source))),
+            );
             if !subject.figure.from_keypoints.is_empty() {
-                rows.push(row(palette.filled, format!("  {}", t!("Mocap.Scene.Filled", count = subject.figure.from_keypoints.len()).to_string())));
+                rows.push(row(
+                    palette.filled,
+                    format!(
+                        "  {}",
+                        t!(
+                            "Mocap.Scene.Filled",
+                            count = subject.figure.from_keypoints.len()
+                        )
+                        .to_string()
+                    ),
+                ));
             }
         }
-        rows.extend(scene.axes.iter().map(|a| row(palette.axes[0], t!("Mocap.Scene.Sensor", label = a.label).to_string())));
+        rows.extend(scene.axes.iter().map(|a| {
+            row(
+                palette.axes[0],
+                t!("Mocap.Scene.Sensor", label = a.label).to_string(),
+            )
+        }));
         rows.extend(scene.cameras.iter().map(|c| {
-            let (color, note) = if c.calibrated { (palette.filled, t!("Mocap.Scene.CameraCalibrated", label = c.label).to_string()) } else { (palette.camera, t!("Mocap.Scene.CameraUnknown", label = c.label).to_string()) };
+            let (color, note) = if c.calibrated {
+                (
+                    palette.filled,
+                    t!("Mocap.Scene.CameraCalibrated", label = c.label).to_string(),
+                )
+            } else {
+                (
+                    palette.camera,
+                    t!("Mocap.Scene.CameraUnknown", label = c.label).to_string(),
+                )
+            };
             row(color, note)
         }));
         rows
@@ -236,14 +348,25 @@ impl Render for ScenePanel {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme().clone();
         let scene = self.model.read(cx).current_scene();
-        let view = View { yaw: self.yaw, pitch: self.pitch, height_m: VIEW_HEIGHT_M / self.zoom, pivot: PIVOT };
+        let view = View {
+            yaw: self.yaw,
+            pitch: self.pitch,
+            height_m: VIEW_HEIGHT_M / self.zoom,
+            pivot: PIVOT,
+        };
         let background = {
             let c = theme.background.to_rgb();
             [f64::from(c.r), f64::from(c.g), f64::from(c.b)]
         };
-        let figure = scene.subject.as_ref().map(|s| &s.figure).filter(|_| self.show_mesh);
+        let figure = scene
+            .subject
+            .as_ref()
+            .map(|s| &s.figure)
+            .filter(|_| self.show_mesh);
         let character = self.model.read(cx).character();
-        let (surface, mesh_drawn) = self.mesh.element(window, &view, background, character, figure);
+        let (surface, mesh_drawn) = self
+            .mesh
+            .element(window, &view, background, character, figure);
         let palette = Palette {
             floor: theme.border.opacity(0.6),
             centre: theme.foreground.opacity(0.9),
@@ -256,13 +379,25 @@ impl Render for ScenePanel {
         let legend = Self::legend(&scene, &palette, &theme);
         let note = self.note.clone();
         let empty = scene.is_empty();
-        let drawn = Drawn { scene, hide_figure: mesh_drawn, yaw: self.yaw, pitch: self.pitch, zoom: self.zoom };
+        let drawn = Drawn {
+            scene,
+            hide_figure: mesh_drawn,
+            yaw: self.yaw,
+            pitch: self.pitch,
+            zoom: self.zoom,
+        };
         v_flex()
             .size_full()
             .relative()
             .bg(theme.background)
-            .on_mouse_down(MouseButton::Left, cx.listener(|this, event: &MouseDownEvent, _, _| this.drag = Some(event.position)))
-            .on_mouse_up(MouseButton::Left, cx.listener(|this, _: &MouseUpEvent, _, _| this.drag = None))
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|this, event: &MouseDownEvent, _, _| this.drag = Some(event.position)),
+            )
+            .on_mouse_up(
+                MouseButton::Left,
+                cx.listener(|this, _: &MouseUpEvent, _, _| this.drag = None),
+            )
             .on_mouse_move(cx.listener(|this, event: &MouseMoveEvent, _, cx| {
                 let Some(last) = this.drag else { return };
                 if !event.dragging() {
@@ -270,7 +405,8 @@ impl Render for ScenePanel {
                     return;
                 }
                 this.yaw += (event.position.x - last.x).as_f32() * 0.01;
-                this.pitch = (this.pitch + (event.position.y - last.y).as_f32() * 0.01).clamp(-1.4, 1.4);
+                this.pitch =
+                    (this.pitch + (event.position.y - last.y).as_f32() * 0.01).clamp(-1.4, 1.4);
                 this.drag = Some(event.position);
                 cx.notify();
             }))
@@ -283,16 +419,38 @@ impl Render for ScenePanel {
                 cx.notify();
             }))
             .child(div().absolute().inset_0().child(surface))
-            .child(canvas(|bounds, _, _| bounds, move |_, bounds, window, _| paint_scene(bounds, &drawn, &palette, window)).size_full())
+            .child(
+                canvas(
+                    |bounds, _, _| bounds,
+                    move |_, bounds, window, _| paint_scene(bounds, &drawn, &palette, window),
+                )
+                .size_full(),
+            )
             .child(
                 div().absolute().top_1().right_2().child(
                     h_flex()
                         .gap_1()
-                        .child(Button::new("scene-character").label(t!("Mocap.Scene.Character").to_string()).ghost().xsmall().on_click(cx.listener(|this, _, _, cx| this.choose_character(cx))))
-                        .child(Button::new("scene-mesh").label(if self.show_mesh { t!("Mocap.Scene.ShowSkeleton").to_string() } else { t!("Mocap.Scene.ShowCharacter").to_string() }).ghost().xsmall().on_click(cx.listener(|this, _, _, cx| {
-                            this.show_mesh = !this.show_mesh;
-                            cx.notify();
-                        }))),
+                        .child(
+                            Button::new("scene-character")
+                                .label(t!("Mocap.Scene.Character").to_string())
+                                .ghost()
+                                .xsmall()
+                                .on_click(cx.listener(|this, _, _, cx| this.choose_character(cx))),
+                        )
+                        .child(
+                            Button::new("scene-mesh")
+                                .label(if self.show_mesh {
+                                    t!("Mocap.Scene.ShowSkeleton").to_string()
+                                } else {
+                                    t!("Mocap.Scene.ShowCharacter").to_string()
+                                })
+                                .ghost()
+                                .xsmall()
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.show_mesh = !this.show_mesh;
+                                    cx.notify();
+                                })),
+                        ),
                 ),
             )
             .child(
@@ -302,11 +460,16 @@ impl Render for ScenePanel {
                     .left_2()
                     .right_2()
                     .gap_0p5()
-                    .child(div().text_xs().text_color(theme.muted_foreground).child(if empty {
-                        t!("Mocap.Scene.Empty").to_string()
-                    } else {
-                        t!("Mocap.Scene.Controls").to_string()
-                    }))
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(theme.muted_foreground)
+                            .child(if empty {
+                                t!("Mocap.Scene.Empty").to_string()
+                            } else {
+                                t!("Mocap.Scene.Controls").to_string()
+                            }),
+                    )
                     .children(note.map(|n| div().text_xs().text_color(theme.danger).child(n)))
                     .children(legend),
             )
