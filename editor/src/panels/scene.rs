@@ -35,6 +35,8 @@ pub struct ScenePanel {
     show_mesh: bool,
     /// What went wrong loading a character the user chose.
     note: Option<String>,
+    /// The character being read; a newer pick replaces it.
+    loading: Option<Task<()>>,
 }
 
 impl ScenePanel {
@@ -53,20 +55,26 @@ impl ScenePanel {
             let Some(path) = paths.into_iter().next() else {
                 return;
             };
-            // A character file can be large: read and decoded off this thread.
-            let loaded = cx
-                .background_executor()
-                .spawn(async move {
-                    engine_fs::virtual_fs::read_file(&path)
-                        .map_err(|e| {
-                            t!("Mocap.Error.CouldNotRead", path = path.display(), error = e)
-                                .to_string()
-                        })
-                        .and_then(|bytes| {
-                            mocap_capture::Character::from_glb(&bytes).map_err(|e| e.to_string())
-                        })
+            let _ = this.update(cx, |this, cx| this.load_character(path, cx));
+        })
+        .detach();
+    }
+
+    /// Show the character in the file at `path`. A file picked later replaces
+    /// this one, however long each takes to read.
+    fn load_character(&mut self, path: std::path::PathBuf, cx: &mut Context<Self>) {
+        // A character file can be large: read and decoded off this thread.
+        let read = cx.background_executor().spawn(async move {
+            engine_fs::virtual_fs::read_file(&path)
+                .map_err(|e| {
+                    t!("Mocap.Error.CouldNotRead", path = path.display(), error = e).to_string()
                 })
-                .await;
+                .and_then(|bytes| {
+                    mocap_capture::Character::from_glb(&bytes).map_err(|e| e.to_string())
+                })
+        });
+        self.loading = Some(cx.spawn(async move |this, cx| {
+            let loaded = read.await;
             let _ = this.update(cx, |this, cx| {
                 match loaded {
                     Ok(character) => {
@@ -79,8 +87,7 @@ impl ScenePanel {
                 }
                 cx.notify();
             });
-        })
-        .detach();
+        }));
     }
 }
 
@@ -97,6 +104,7 @@ impl ScenePanel {
             mesh: SceneMesh::default(),
             show_mesh: true,
             note: None,
+            loading: None,
         }
     }
 }
@@ -480,5 +488,27 @@ impl Render for ScenePanel {
                     .children(note.map(|n| div().text_xs().text_color(theme.danger).child(n)))
                     .children(legend),
             )
+    }
+}
+
+#[cfg(test)]
+mod pick_tests {
+    use gpui::{AppContext as _, TestAppContext};
+
+    use super::*;
+
+    #[gpui::test]
+    fn the_newest_character_picked_wins(cx: &mut TestAppContext) {
+        let model = cx.new(|_| SessionModel::new("does-not-exist.mocap".into()));
+        let panel = cx.new(|cx| ScenePanel::new(model, cx));
+        panel.update(cx, |panel, cx| {
+            panel.load_character("first.glb".into(), cx);
+            panel.load_character("second.glb".into(), cx);
+        });
+        cx.run_until_parked();
+        panel.read_with(cx, |panel, _| {
+            let note = panel.note.as_deref().expect("neither file is there");
+            assert!(note.contains("second.glb"), "{note}");
+        });
     }
 }
