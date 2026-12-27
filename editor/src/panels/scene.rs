@@ -53,13 +53,20 @@ impl ScenePanel {
             let Some(path) = paths.into_iter().next() else {
                 return;
             };
-            let loaded = engine_fs::virtual_fs::read_file(&path)
-                .map_err(|e| {
-                    t!("Mocap.Error.CouldNotRead", path = path.display(), error = e).to_string()
+            // A character file can be large: read and decoded off this thread.
+            let loaded = cx
+                .background_executor()
+                .spawn(async move {
+                    engine_fs::virtual_fs::read_file(&path)
+                        .map_err(|e| {
+                            t!("Mocap.Error.CouldNotRead", path = path.display(), error = e)
+                                .to_string()
+                        })
+                        .and_then(|bytes| {
+                            mocap_capture::Character::from_glb(&bytes).map_err(|e| e.to_string())
+                        })
                 })
-                .and_then(|bytes| {
-                    mocap_capture::Character::from_glb(&bytes).map_err(|e| e.to_string())
-                });
+                .await;
             let _ = this.update(cx, |this, cx| {
                 match loaded {
                     Ok(character) => {
