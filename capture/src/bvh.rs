@@ -5,6 +5,10 @@
 //! the capture's body ([`Character::pose_world`]) with one size for the whole take: the body's own size in a frame moves
 //! with the noise of the capture. What the capture missed is what lies between the samples around it; a frame whose body
 //! still lacks its pelvis or neck holds the pose before it.
+//!
+//! The format has no channels for a face, so each face value ([`FACE`]) is a joint of its own after the bones, on the
+//! hips and with no length: `blend.` and the shape's name, and its value from 0 to 1 as its X position. The engine's
+//! import makes a named curve of it and no bone; another tool shows a bone that it can drive a shape by.
 
 use crate::character::Character;
 use crate::processor::apply_calibration;
@@ -17,11 +21,37 @@ use std::fmt::Write as _;
 /// The part of a bone's length its tip has past the last joint.
 const TIP: f64 = 0.4;
 
+/// What the name of a face value's channel begins with, after its source's.
+const FACE: &str = "blend.";
+
 /// Where the hips are and how each bone is turned from rest, in the world.
 struct Pose {
     hips: Vector3<f64>,
     turns: Vec<UnitQuaternion<f64>>,
     size: f64,
+}
+
+/// The face values of `take` that are not 0 all along: each one's name and its column. Of two sources with one of the
+/// same name, the first.
+fn faces(take: &Take) -> Vec<(String, usize)> {
+    let mut faces: Vec<(String, usize)> = Vec::new();
+    for (channel, column) in take.rig.channels.iter().zip(take.rig.column_offsets()) {
+        let name = channel.name.rsplit('/').next().unwrap_or_default();
+        let Some(shape) = name.strip_prefix(FACE) else {
+            continue;
+        };
+        let moves = |value: &f32| value.is_finite() && value.abs() > 1e-4;
+        if channel.kind != ChannelKind::Scalar || !take.columns[column].iter().any(moves) {
+            continue;
+        }
+        let words = shape.split(|c: char| c.is_whitespace() || "{}".contains(c));
+        let shape = words.filter(|w| !w.is_empty()).collect::<Vec<_>>();
+        let shape = shape.join(" ");
+        if !shape.is_empty() && !faces.iter().any(|(name, _)| *name == shape) {
+            faces.push((shape, column));
+        }
+    }
+    faces
 }
 
 /// `take` from its first sample on, with every gap filled: between two samples it goes from one to the other, and before
@@ -79,8 +109,13 @@ pub fn take_to_bvh(take: &Take, character: &Character) -> Result<String, String>
     let take = &without_gaps(take);
     let bones = character.bones_from_hips();
     let mut poses: Vec<Pose> = Vec::new();
-    let mut held: Vec<usize> = Vec::new();
-    for mut values in (0..take.frame_count()).filter_map(|frame| take.frame(frame)) {
+    let faces = faces(take);
+    // The frames from the first with a body on, and the pose of each.
+    let mut held: Vec<(usize, usize)> = Vec::new();
+    for frame in 0..take.frame_count() {
+        let Some(mut values) = take.frame(frame) else {
+            continue;
+        };
         if let Some(calibration) = &take.calibration {
             apply_calibration(&take.rig, calibration, &mut values);
         }
@@ -90,7 +125,7 @@ pub fn take_to_bvh(take: &Take, character: &Character) -> Result<String, String>
             poses.push(Pose { hips, turns, size });
         }
         if let Some(last) = poses.len().checked_sub(1) {
-            held.push(last);
+            held.push((frame, last));
         }
     }
     if poses.is_empty() {
@@ -101,14 +136,14 @@ pub fn take_to_bvh(take: &Take, character: &Character) -> Result<String, String>
     let size = sizes[sizes.len() / 2];
 
     let mut text = String::from("HIERARCHY\n");
-    write_bone(&mut text, character, &bones, 0, 0, size);
+    write_bone(&mut text, character, &bones, &faces, 0, 0, size);
     let _ = write!(
         text,
         "MOTION\nFrames: {}\nFrame Time: {:.7}\n",
         held.len(),
         1.0 / take.meta.fps()
     );
-    for pose in held {
+    for (frame, pose) in held {
         let pose = &poses[pose];
         let hips = pose.hips;
         let _ = write!(text, "{:.5} {:.5} {:.5}", hips.x, hips.y, hips.z);
@@ -120,16 +155,21 @@ pub fn take_to_bvh(take: &Take, character: &Character) -> Result<String, String>
             let [z, x, y] = angles(&turn);
             let _ = write!(text, " {z:.4} {x:.4} {y:.4}");
         }
+        for (_, column) in &faces {
+            let value = Some(take.columns[*column][frame]).filter(|v| v.is_finite());
+            let _ = write!(text, " {:.4}", value.unwrap_or(0.0));
+        }
         text.push('\n');
     }
     Ok(text)
 }
 
-/// Bone `at` of `bones` and everything below it.
+/// Bone `at` of `bones` and everything below it, with `faces` below the root.
 fn write_bone(
     text: &mut String,
     character: &Character,
     bones: &[(usize, Option<usize>)],
+    faces: &[(String, usize)],
     at: usize,
     depth: usize,
     size: f64,
@@ -158,7 +198,7 @@ fn write_bone(
     for child in at + 1..bones.len() {
         if bones[child].1 == Some(bone) {
             last = false;
-            write_bone(text, character, bones, child, depth + 1, size);
+            write_bone(text, character, bones, faces, child, depth + 1, size);
         }
     }
     if last {
@@ -168,6 +208,14 @@ fn write_bone(
             "{tab}\tEnd Site\n{tab}\t{{\n{tab}\t\tOFFSET {:.5} {:.5} {:.5}\n{tab}\t}}\n",
             tip.x, tip.y, tip.z
         );
+    }
+    if parent.is_none() {
+        for (shape, _) in faces {
+            let _ = write!(
+                text,
+                "\tJOINT {FACE}{shape}\n\t{{\n\t\tOFFSET 0 0 0\n\t\tCHANNELS 1 Xposition\n\t\tEnd Site\n\t\t{{\n\t\t\tOFFSET 0 0 0\n\t\t}}\n\t}}\n"
+            );
+        }
     }
     let _ = writeln!(text, "{tab}}}");
 }
@@ -261,14 +309,19 @@ mod tests {
             .map(|(_, name)| name)
             .collect();
         let bones = character.bones_from_hips();
-        assert_eq!(names.len(), bones.len());
+        // The walker blinks, and has no other look.
+        assert_eq!(names.len(), bones.len() + 1);
+        assert_eq!(*names[bones.len()], "blend.Blink");
+        let blink = RigIndex::new(&take.rig).column("blend.Blink").expect("one");
         assert_eq!(
             words.iter().filter(|word| *word == "{").count(),
             words.iter().filter(|word| *word == "}").count()
         );
 
         for (index, frame) in frames.iter().enumerate() {
-            assert_eq!(frame.len(), 3 + bones.len() * 3);
+            assert_eq!(frame.len(), 3 + bones.len() * 3 + 1);
+            let face = f64::from(take.columns[blink][index]);
+            assert!((frame[3 + bones.len() * 3] - face).abs() < 1e-4);
             let values = take.frame(index).expect("a frame");
             let body = build_scene(&take.rig, &values, 0.0, &[])
                 .subject
@@ -301,6 +354,29 @@ mod tests {
         assert!(take_to_bvh(&take(5, 0..5), &character()).is_err());
     }
 
+    /// A phone in front of a face sends that and no body: the character stands, and nothing of the face is lost.
+    #[test]
+    fn a_face_without_a_body_stands_still() {
+        let character = character();
+        let rig = vrm_humanoid();
+        let joy = RigIndex::new(&rig).column("blend.Joy").expect("one");
+        let mut take = Take::new(TakeMeta::new("talk", 60, 1), rig);
+        for frame in 0..10 {
+            let mut values = vec![f32::NAN; take.rig.columns()];
+            values[joy] = frame as f32 / 10.0;
+            take.push_frame(&values);
+        }
+        let text = take_to_bvh(&take, &character).expect("it has a face");
+        assert!(text.contains("JOINT blend.Joy\n") && !text.contains("blend.Blink"));
+        let (_, frames) = read(&text);
+        assert_eq!(frames.len(), 10);
+        for (at, frame) in frames.iter().enumerate() {
+            let (face, body) = frame.split_last().expect("values");
+            assert!((face - at as f64 / 10.0).abs() < 1e-4);
+            assert_eq!(body, &frames[0][..frame.len() - 1]);
+        }
+    }
+
     /// The hips stay on their way where the capture lost them, and no bone snaps to its rest.
     #[test]
     fn a_gap_is_what_lies_between() {
@@ -316,7 +392,7 @@ mod tests {
                 "the hips at {frame}"
             );
             assert!(
-                (3..whole[frame].len()).all(|at| apart(at).abs() < 15.0),
+                (3..whole[frame].len() - 1).all(|at| apart(at).abs() < 15.0),
                 "a bone at {frame}"
             );
         }
