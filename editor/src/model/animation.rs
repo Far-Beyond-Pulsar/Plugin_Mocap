@@ -55,8 +55,7 @@ impl SessionModel {
             move |ctx| {
                 ctx.set_phase("Posing the character");
                 let made = take_to_bvh(&take, &character).and_then(|text| {
-                    virtual_fs::write_file(&file, text.as_bytes())
-                        .map_err(|error| error.to_string())
+                    virtual_fs::save_file(&file, text.as_bytes()).map_err(|error| error.to_string())
                 });
                 *slot.lock() = Some(match &made {
                     Ok(()) if import(&file) => {
