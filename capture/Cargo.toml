@@ -20,7 +20,7 @@ image = { workspace = true, optional = true }
 editor_task_queue = { workspace = true }
 parking_lot = { workspace = true }
 thiserror = { workspace = true }
-nalgebra = { version = "0.32", default-features = false, features = ["std"] }
+nalgebra = { version = "0.35", default-features = false, features = ["std"] }
 tracing = { workspace = true }
 # The skinned character (a glTF/GLB, read without its textures).
 gltf = { version = "1", default-features = false, features = ["utils", "names"] }
@@ -31,7 +31,7 @@ gltf = { version = "1", default-features = false, features = ["utils", "names"] 
 ort = { version = "=2.0.0-rc.15", optional = true, default-features = false, features = ["std", "download-binaries", "tls-native", "copy-dylibs", "api-31"] }
 
 [dev-dependencies]
-nalgebra = { version = "0.32", default-features = false, features = ["std"] }
+nalgebra = { version = "0.35", default-features = false, features = ["std"] }
 
 [build-dependencies]
 sha2 = { workspace = true }
