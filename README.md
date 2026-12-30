@@ -134,6 +134,9 @@ it: the project gets a skeleton and an `.animseq`, with the way over the ground 
 character the scene shows (the one that ships, or the `.glb` chosen there); retarget the animation (`.ikretarget`) for
 a character with another skeleton. The `.bvh` opens in other tools as well.
 
+The face of a VMC performer comes along: each value that was used is a joint `blend.<name>` in the `.bvh`, which the import
+turns into an animation curve. A morph target with that name on the character moves with it.
+
 A walk of five to ten minutes (walking, running, starting, stopping and turning, at several speeds) is enough for a
 Pose Database, which is what motion matching plays from.
 
@@ -170,4 +173,5 @@ scene as a `.blend`, and `MOCAP_NO_RENDER=1` to skip rendering and only save the
 - Calibration from movement is the least exact method; board-based calibration (ChArUco or a
   checkerboard, which also gives lens intrinsics and metric scale) is planned and not built.
 - A calibration is not saved for reuse yet, and a custom layout cannot be entered camera by camera.
-- An animation of a take has the body, not the fingers or the face, and no filter or clean-up is baked into it.
+- An animation of a take has the body and the face values a VMC performer sent, not the fingers, and no filter or clean-up
+  is baked into it. Only the 17 VRM presets of the face are recorded, and no camera reads a face.
