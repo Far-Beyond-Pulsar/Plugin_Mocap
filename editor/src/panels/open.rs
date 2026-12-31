@@ -20,7 +20,7 @@ pub fn pick_take<T: 'static>(model: &Entity<SessionModel>, cx: &mut Context<T>) 
         let Some(path) = paths.into_iter().next() else {
             return;
         };
-        let _ = cx.update(|cx| {
+        cx.update(|cx| {
             model.update(cx, |m, cx| {
                 m.open_take(path);
                 cx.notify();
@@ -46,7 +46,7 @@ pub fn pick_pose_model<T: 'static>(model: &Entity<SessionModel>, cx: &mut Contex
         let Some(path) = paths.into_iter().next() else {
             return;
         };
-        let _ = cx.update(|cx| {
+        cx.update(|cx| {
             model.update(cx, |m, cx| {
                 m.set_pose_model(path);
                 cx.notify();

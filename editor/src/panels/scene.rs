@@ -330,7 +330,6 @@ impl ScenePanel {
                             "Mocap.Scene.Filled",
                             count = subject.figure.from_keypoints.len()
                         )
-                        .to_string()
                     ),
                 ));
             }

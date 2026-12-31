@@ -193,7 +193,7 @@ impl Anatomy {
         // The limbs.
         for (c, &(a, b, e, upper, lower, arm)) in CHAINS.iter().enumerate() {
             let Some(root) = at[a] else { continue };
-            let side = if arm { 1.0 } else { 1.0 } * if a % 2 == 1 { 1.0 } else { -1.0 };
+            let side = if a % 2 == 1 { 1.0 } else { -1.0 };
             let l1 = len(
                 upper,
                 if arm { PRIOR_UPPER_ARM } else { PRIOR_THIGH } * scale,
@@ -332,7 +332,7 @@ fn limit_hinge(
     // The lower bone in the plane's own axes: along the upper bone, and toward the bend side.
     let (along, bend, out_of_plane) = (lower.dot(&upper), lower.dot(&in_plane), lower.dot(&side));
     let angle = bend.atan2(along);
-    let flexion_ok = angle >= -MAX_HYPEREXTENSION && angle <= MAX_FLEXION;
+    let flexion_ok = (-MAX_HYPEREXTENSION..=MAX_FLEXION).contains(&angle);
     // Out of the plane is allowed a little (the joints are not perfect hinges, and detections are noisy).
     if flexion_ok {
         return None;
