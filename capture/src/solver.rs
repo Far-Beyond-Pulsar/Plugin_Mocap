@@ -405,9 +405,7 @@ impl BodySolver {
             let mut jtj = nalgebra::Matrix3::<f64>::zeros();
             let mut jtr = Vector3::<f64>::zeros();
             for (c, o, weight) in detections {
-                let Some((q, j)) = project_with_jacobian(&self.cameras[*c], &x) else {
-                    return None;
-                };
+                let (q, j) = project_with_jacobian(&self.cameras[*c], &x)?;
                 let r = nalgebra::Vector2::new(q[0] - o[0], q[1] - o[1]);
                 let w = weight * weight / (1.0 + (r.norm() / (ROBUST_SCALE * SIGMA_PX)).powi(2));
                 jtj += j.transpose() * j * w;
