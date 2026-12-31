@@ -152,7 +152,7 @@ impl<W: Write> TakeWriter<W> {
         self.rig
             .channels
             .iter()
-            .flat_map(|c| std::iter::repeat(c.quantisation).take(c.kind.width()))
+            .flat_map(|c| std::iter::repeat_n(c.quantisation, c.kind.width()))
             .collect()
     }
 
