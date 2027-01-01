@@ -263,3 +263,12 @@ fn sampling_interpolates_and_reports_outside() {
     assert!(sample_linear(&col, 2.5).is_nan());
     assert!(sample_linear(&col, -0.1).is_nan());
 }
+
+#[test]
+fn damaged_copies_of_a_take_never_crash_the_reader() {
+    let valid = write_take(&take(40), 16).expect("write");
+    assert!(read_take(&valid).is_ok());
+    pulsar_fuzz::survives(&pulsar_fuzz::bytes(&valid, 500), |file| {
+        let _ = read_take(file);
+    });
+}
