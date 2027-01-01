@@ -123,7 +123,7 @@ fn decode_lossless(buf: &[u8], pos: &mut usize, frames: usize) -> Option<Vec<f32
     let mut out = Vec::with_capacity(frames);
     let mut previous = 0i64;
     for _ in 0..frames {
-        previous += unzigzag(get_varint(buf, pos)?);
+        previous = previous.checked_add(unzigzag(get_varint(buf, pos)?))?;
         let o = u32::try_from(previous).ok()?;
         out.push(f32::from_bits(unordered(o)));
     }
@@ -143,7 +143,7 @@ fn decode_q16(buf: &[u8], pos: &mut usize, frames: usize) -> Option<Vec<f32>> {
     let mut out = Vec::with_capacity(frames);
     let mut previous = 0i64;
     for _ in 0..frames {
-        previous += unzigzag(get_varint(buf, pos)?);
+        previous = previous.checked_add(unzigzag(get_varint(buf, pos)?))?;
         let q = u16::try_from(previous).ok()?;
         out.push(if span > 0.0 {
             min + f32::from(q) / 65535.0 * span

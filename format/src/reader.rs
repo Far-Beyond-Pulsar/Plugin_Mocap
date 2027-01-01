@@ -12,6 +12,9 @@ use crate::writer::*;
 
 /// The largest block a reader will inflate (a corrupt length must not allocate).
 const MAX_BLOCK_BYTES: usize = 256 << 20;
+/// The longest take read, over nine hours at 120 frames a second. A block that claims
+/// to lie beyond it is damage, and is left out.
+const MAX_TAKE_FRAMES: u64 = 1 << 22;
 
 /// Where one block lives and which frames it holds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -164,11 +167,20 @@ impl<'a> TakeFile<'a> {
             FOURCC_RIG => *rig = Some(json(chunk, "RIGG")?),
             FOURCC_CALIBRATION => self.calibration = Some(json(chunk, "CALB")?),
             FOURCC_EVENTS => self.markers.extend(json::<Vec<Marker>>(chunk, "EVNT")?),
-            FOURCC_BLOCK if chunk.payload.len() >= BLOCK_HEADER => self.blocks.push(BlockRef {
-                first_frame: le_u64(chunk.payload),
-                frames: le_u32(&chunk.payload[8..12]),
-                offset: chunk.offset,
-            }),
+            FOURCC_BLOCK if chunk.payload.len() >= BLOCK_HEADER => {
+                let first_frame = le_u64(chunk.payload);
+                let frames = le_u32(&chunk.payload[8..12]);
+                let end = first_frame.checked_add(u64::from(frames));
+                if end.is_some_and(|end| end <= MAX_TAKE_FRAMES) {
+                    self.blocks.push(BlockRef {
+                        first_frame,
+                        frames,
+                        offset: chunk.offset,
+                    });
+                } else {
+                    self.truncated = true;
+                }
+            }
             _ => {}
         }
         Ok(())
