@@ -138,6 +138,24 @@ fn a_flipped_byte_loses_one_block_not_the_take() {
 }
 
 #[test]
+fn a_block_that_claims_to_lie_beyond_any_take_is_left_out() {
+    let mut bytes = write_take(&take(8), 4).expect("write");
+    let second = bytes
+        .windows(4)
+        .enumerate()
+        .filter(|(_, w)| *w == b"BLCK")
+        .nth(1)
+        .map(|(i, _)| i + 12)
+        .expect("second block");
+    for first_frame in [u64::MAX, u64::MAX / 2] {
+        bytes[second..second + 8].copy_from_slice(&first_frame.to_le_bytes());
+        let (read, report) = read_take(&bytes).expect("read");
+        assert!(!report.is_clean());
+        assert_eq!(read.frame_count(), 4);
+    }
+}
+
+#[test]
 fn a_newer_major_version_is_refused() {
     let mut bytes = write_take(&take(4), 4).expect("write");
     bytes[4] = 9;
