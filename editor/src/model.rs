@@ -543,6 +543,7 @@ impl SessionModel {
         let slot = Arc::clone(&self.camera_slot);
         let description =
             TaskDescription::new("List cameras", "mocap.capture", TaskDuration::Short);
+        let unsent = unsent(&self.camera_slot, Err(DID_NOT_FINISH.into()));
         editor_task_queue::global().submit(description, move |ctx| {
             ctx.set_phase("Enumerating cameras");
             let result = mocap_capture::enumerate_cameras()
@@ -556,6 +557,7 @@ impl SessionModel {
                 })
                 .map_err(|e| e.to_string());
             *slot.lock() = Some(result);
+            unsent.disarm();
             Ok(())
         });
     }
@@ -599,6 +601,7 @@ impl SessionModel {
             "mocap.file",
             TaskDuration::Short,
         );
+        let unsent = unsent(&self.open_slot, Err(DID_NOT_FINISH.into()));
         editor_task_queue::global().submit(description, move |ctx| {
             ctx.set_phase("Reading the take");
             let result = virtual_fs::read_file(&path)
@@ -606,6 +609,7 @@ impl SessionModel {
                 .and_then(|bytes| read_take(&bytes).map_err(|e| e.to_string()));
             let failed = result.as_ref().err().cloned();
             *slot.lock() = Some(result);
+            unsent.disarm();
             failed.map_or(Ok(()), Err)
         });
     }
@@ -1097,4 +1101,17 @@ fn pose_factory(path: Arc<Mutex<PathBuf>>) -> EstimatorFactory {
 #[cfg(not(feature = "pose"))]
 fn pose_factory(_path: Arc<Mutex<PathBuf>>) -> EstimatorFactory {
     Arc::new(|| Err(t!("Mocap.Error.NoBodyTracking").to_string()))
+}
+
+/// What a task that never finished leaves in its result slot.
+pub(super) const DID_NOT_FINISH: &str = "The task did not finish. The Tasks window says why.";
+
+/// Puts `failed` in `slot` unless the task puts its own result there and
+/// disarms this: it does not when it panics or is cancelled while queued.
+pub(super) fn unsent<T: Send + 'static>(
+    slot: &Arc<Mutex<Option<T>>>,
+    failed: T,
+) -> editor_task_queue::OnDrop<impl FnOnce() + Send + 'static> {
+    let slot = Arc::clone(slot);
+    editor_task_queue::OnDrop::new(move || *slot.lock() = Some(failed))
 }

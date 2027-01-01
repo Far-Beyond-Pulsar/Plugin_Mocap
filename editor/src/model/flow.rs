@@ -373,6 +373,7 @@ impl SessionModel {
             "mocap.calibration",
             TaskDuration::Long,
         );
+        let unsent = super::unsent(&self.calib.slot, Err(super::DID_NOT_FINISH.into()));
         editor_task_queue::global().submit(description, move |ctx| {
             ctx.set_phase("Solving the camera poses");
             let result = calibrator.solve(scale).map(|rig| {
@@ -381,6 +382,7 @@ impl SessionModel {
             });
             let failed = result.as_ref().err().map(CalibrationError::to_string);
             *slot.lock() = Some(result.map_err(|e| e.to_string()));
+            unsent.disarm();
             failed.map_or(Ok(()), Err)
         });
     }

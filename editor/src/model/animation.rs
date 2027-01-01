@@ -50,6 +50,10 @@ impl SessionModel {
         let file = free_file(&self.path, &take.meta.name);
         let slot = Arc::clone(&self.animation_slot);
         let title = t!("Mocap.Task.MakeAnimation", name = take.meta.name).to_string();
+        let unsent = super::unsent(
+            &self.animation_slot,
+            t!("Mocap.Status.NoAnimation", error = super::DID_NOT_FINISH).to_string(),
+        );
         editor_task_queue::global().submit(
             TaskDescription::new(title, "mocap.file", TaskDuration::Short),
             move |ctx| {
@@ -66,6 +70,7 @@ impl SessionModel {
                     }
                     Err(error) => t!("Mocap.Status.NoAnimation", error = error).to_string(),
                 });
+                unsent.disarm();
                 made
             },
         );
