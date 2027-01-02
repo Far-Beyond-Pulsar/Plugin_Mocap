@@ -1,22 +1,21 @@
-# Plugin_Mocap
+# Motion Capture
 
-Motion capture for the [Pulsar](https://github.com/Far-Beyond-Pulsar/Pulsar-Native) editor and engine
-(`pulsar.mocap`): live capture from webcams with body tracking, from VMC/OSC performers and from OSC
-sensors, any mix of them at once; multi-camera setup and triangulation; one fused scene view; and a
-streaming take format, `.mocap`, with its own editor.
+Record a performer's movements from webcams, VMC/OSC performers and OSC sensors, and turn a take into an animation.
 
-This repository is vendored into Pulsar-Native as a git submodule at `plugins/vendor/mocap`. The design
-notes, format specification and status live in Pulsar-Native's `.agents/MOCAP.md`.
+## Getting started
 
-- [What it does](#what-it-does)
-- [Setting up the cameras](#setting-up-the-cameras)
-- [The editor](#the-editor)
-- [Sources](#sources)
-- [The `.mocap` format](#the-mocap-format)
-- [Crates](#crates)
-- [Building and testing](#building-and-testing)
-- [Rebuilding the illustrations](#rebuilding-the-illustrations)
-- [Current limits](#current-limits)
+In **Files**, right-click, choose **New** and pick **Motion Capture Take**. Double-click the file to open it. Add your cameras or devices under **Sources**, then press **Record**.
+
+## What you need
+
+Pulsar. The plugin comes with the engine and is on by default, so there is nothing to install. A project can turn it off in its `Pulsar.toml`:
+
+```toml
+[plugins]
+"pulsar.mocap" = false
+```
+
+- A source: one or more webcams, a program or device that sends VMC/OSC, or OSC sensors. For 3D from cameras, at least two.
 
 ## What it does
 
@@ -114,19 +113,6 @@ cameras' poses), `BLCK` (blocks of frames, delta and zigzag varint or 16-bit qua
 CRC32; a damaged block is reported with its frame range and the rest of the take still reads. A missing
 sample is `NaN`, never zero. The full specification is in `.agents/MOCAP.md` in Pulsar-Native.
 
-## Crates
-
-| Crate | Package | What |
-|---|---|---|
-| root | `mocap_plugin` | the plugin: registers the editor provider and the `.mocap` file type |
-| `format/` | `mocap_format` | the take format: chunks, codecs, reader and writer, rig profiles, signal tools |
-| `capture/` | `mocap_capture` | sources, the frame bus, mixing, pose estimation, camera layouts and calibration, scene fusion, the recorder |
-| `editor/` | `mocap_editor` | the dock workspace and its panels |
-
-Features: `camera` (webcams) and `pose` (body tracking), both on by default. ONNX Runtime has no build
-for Intel macOS or 32-bit x86 and ARM: there the editor builds without it and body tracking says it is
-not available.
-
 ## From a take to an animation
 
 With a take open, **Inspector > Take > Make an animation** writes its motion as a `.bvh` beside the file and imports
@@ -140,7 +126,36 @@ turns into an animation curve. A morph target with that name on the character mo
 A walk of five to ten minutes (walking, running, starting, stopping and turning, at several speeds) is enough for a
 Pose Database, which is what motion matching plays from.
 
-## Building and testing
+## Current limits
+
+- One subject; labelling several performers is later work.
+- VMC and sensor sources are not registered into the camera frame, and their rotations are not constraints in the body fit yet.
+- No lens distortion model. Sources are put on one clock by estimating their offsets from how they moved (Setup, Clocks); hardware sync (genlock, timecode) is not used.
+- Calibration from movement is the least exact method; board-based calibration (ChArUco or a
+  checkerboard, which also gives lens intrinsics and metric scale) is planned and not built.
+- A calibration is not saved for reuse yet, and a custom layout cannot be entered camera by camera.
+- An animation of a take has the body and the face values a VMC performer sent, not the fingers, and no filter or clean-up
+  is baked into it. Only the 17 VRM presets of the face are recorded, and no camera reads a face.
+
+## For developers
+
+This repository is vendored into Pulsar-Native as a git submodule at `plugins/vendor/mocap`. The design
+notes, format specification and status live in Pulsar-Native's `.agents/MOCAP.md`.
+
+### Crates
+
+| Crate | Package | What |
+|---|---|---|
+| root | `mocap_plugin` | the plugin: registers the editor provider and the `.mocap` file type |
+| `format/` | `mocap_format` | the take format: chunks, codecs, reader and writer, rig profiles, signal tools |
+| `capture/` | `mocap_capture` | sources, the frame bus, mixing, pose estimation, camera layouts and calibration, scene fusion, the recorder |
+| `editor/` | `mocap_editor` | the dock workspace and its panels |
+
+Features: `camera` (webcams) and `pose` (body tracking), both on by default. ONNX Runtime has no build
+for Intel macOS or 32-bit x86 and ARM: there the editor builds without it and body tracking says it is
+not available.
+
+### Building and testing
 
 The crates are members of the Pulsar-Native workspace; build and test from there:
 
@@ -152,7 +167,7 @@ cargo test --release -p mocap_capture     # the calibration tests solve real geo
 The calibration suites generate cameras and a moving subject, add detector noise, misses, dropouts and
 timing jitter, and check the solved camera positions against the truth.
 
-## Rebuilding the illustrations
+### Rebuilding the illustrations
 
 The pictures in `editor/assets/` are rendered by [Blender](https://www.blender.org) (5.x, headless) from
 `editor/tools/render_setups.py`: a staged room, a mannequin with its armature, tripod cameras with their
@@ -164,14 +179,3 @@ blender -b -P editor/tools/render_setups.py -- <out dir> [samples] [name ...]
 
 Names are `ring arc line body space`; the default is 128 samples. Set `MOCAP_BLEND_DIR` to also save each
 scene as a `.blend`, and `MOCAP_NO_RENDER=1` to skip rendering and only save the scenes.
-
-## Current limits
-
-- One subject; labelling several performers is later work.
-- VMC and sensor sources are not registered into the camera frame, and their rotations are not constraints in the body fit yet.
-- No lens distortion model. Sources are put on one clock by estimating their offsets from how they moved (Setup, Clocks); hardware sync (genlock, timecode) is not used.
-- Calibration from movement is the least exact method; board-based calibration (ChArUco or a
-  checkerboard, which also gives lens intrinsics and metric scale) is planned and not built.
-- A calibration is not saved for reuse yet, and a custom layout cannot be entered camera by camera.
-- An animation of a take has the body and the face values a VMC performer sent, not the fingers, and no filter or clean-up
-  is baked into it. Only the 17 VRM presets of the face are recorded, and no camera reads a face.
