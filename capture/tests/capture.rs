@@ -561,7 +561,7 @@ impl PoseEstimator for FakeEstimator {
 
     fn estimate(&mut self, frame: &VideoFrame) -> Option<Vec<f32>> {
         // Nobody in view on odd frames.
-        (frame.sequence % 2 == 0).then(|| vec![0.5; 51])
+        frame.sequence.is_multiple_of(2).then(|| vec![0.5; 51])
     }
 }
 

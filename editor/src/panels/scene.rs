@@ -492,7 +492,7 @@ impl Render for ScenePanel {
 
 #[cfg(test)]
 mod pick_tests {
-    use gpui::{AppContext as _, TestAppContext};
+    use gpui::TestAppContext;
 
     use core::prelude::v1::test;
 
