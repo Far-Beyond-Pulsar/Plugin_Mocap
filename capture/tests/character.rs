@@ -28,7 +28,7 @@ fn dist(a: [f32; 3], b: [f32; 3]) -> f32 {
 fn the_character_loads_with_its_skeleton_and_mesh() {
     let c = character();
     assert!(
-        c.vertices.len() > 1000 && c.indices.len() % 3 == 0,
+        c.vertices.len() > 1000 && c.indices.len().is_multiple_of(3),
         "{} vertices",
         c.vertices.len()
     );
